@@ -9,14 +9,14 @@ const buckets = new Map<string, Bucket>();
 const MAX_KEYS = 50_000;
 
 function prune(now: number) {
-  if (buckets.size <= MAX_KEYS) return;
+  if (buckets.size < MAX_KEYS) return;
   // Pass 1: Prune expired entries
   for (const [k, b] of buckets) {
     if (now > b.resetAt) buckets.delete(k);
   }
-  // Pass 2: If size still exceeds MAX_KEYS (e.g. burst requests within window), evict oldest entries
-  if (buckets.size > MAX_KEYS) {
-    const excess = buckets.size - MAX_KEYS;
+  // Pass 2: If size still >= MAX_KEYS (e.g. burst requests within window), evict oldest entries
+  if (buckets.size >= MAX_KEYS) {
+    const excess = buckets.size - MAX_KEYS + 1;
     let evicted = 0;
     for (const k of buckets.keys()) {
       buckets.delete(k);

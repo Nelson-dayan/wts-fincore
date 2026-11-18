@@ -17,7 +17,8 @@
     "test:e2e": "npx tsx scripts/real-e2e-suite.ts",
     "test:numbering": "npx tsx scripts/document-numbering-test.ts",
     "test:pentest": "npx tsx scripts/pentest-verification-test.ts",
-    "test:stress": "npx tsx scripts/stress-test-concurrency.ts",
+    "test:stress": "npx tsx scripts/concurrency-stress-test.ts",
+    "test:performance": "npx tsx scripts/run-performance-audit.ts",
     "verify": "npm run test:security && npm run test:transfer-security && npm run test:pentest && npm run test:access-control && npm run test:numbering && npm run test:stress && npx tsc --noEmit && npm run build",
     "verify:all": "npm run test:security && npm run test:transfer-security && npm run test:pentest && npm run test:access-control && npm run test:numbering && npm run test:integrity && npm run test:api && npm run test:e2e && npm run test:performance && npx tsc --noEmit && npm run build",
     "lint": "eslint"
