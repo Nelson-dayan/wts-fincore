@@ -8,8 +8,6 @@ import {
   ChevronDown, 
   LogOut, 
   ShieldCheck,
-  Briefcase,
-  ExternalLink,
   Sparkles,
   Check
 } from "lucide-react";
@@ -170,28 +168,6 @@ export function PortalUserMenu({ portal }: { portal: "admin" | "employee" }) {
               <User className="size-4 text-primary shrink-0" />
               <span>My Profile & Settings</span>
             </Link>
-
-            {portal === "admin" && (role === "admin" || role === "super_admin") ? (
-              <Link
-                href="/employee"
-                onClick={() => setOpen(false)}
-                className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs sm:text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-              >
-                <Briefcase className="size-4 shrink-0" />
-                <span>Employee Portal View</span>
-                <ExternalLink className="size-3 ml-auto opacity-60" />
-              </Link>
-            ) : portal === "employee" && (role === "admin" || role === "super_admin") ? (
-              <Link
-                href="/admin"
-                onClick={() => setOpen(false)}
-                className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs sm:text-sm font-medium text-primary transition-colors hover:bg-primary/10"
-              >
-                <ShieldCheck className="size-4 shrink-0" />
-                <span>Switch to Admin Portal</span>
-                <ExternalLink className="size-3 ml-auto opacity-60" />
-              </Link>
-            ) : null}
           </div>
 
           <div className="border-t border-border/70 my-1" />
