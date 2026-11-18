@@ -1,15 +1,32 @@
 import { NextRequest, NextResponse } from "next/server";
+import mongoose from "mongoose";
 import { connectDB } from "@/lib/db/connect";
-import { QuotationModel, ActivityLogModel, PurchaseOrderModel } from "@/lib/db/models";
+import { QuotationModel, ActivityLogModel, PurchaseOrderModel, CompanyModel } from "@/lib/db/models";
+import { sanitizeText } from "@/lib/security/sanitize";
+import { rateLimit } from "@/lib/rate-limit/memory";
+import { getClientIpFromRequest } from "@/lib/security/client-ip";
+import { generatePONumber } from "@/lib/services/business/purchase-order.service";
 
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    await connectDB();
-    const { id } = await params;
+    const ip = getClientIpFromRequest(req);
+    const rl = rateLimit(`public-quote-get:${ip}`, 60, 60 * 1000);
+    if (!rl.ok) {
+      return NextResponse.json(
+        { error: "Too many requests. Please try again later." },
+        { status: 429, headers: { "Retry-After": String(Math.ceil(rl.retryAfterMs / 1000)) } }
+      );
+    }
 
+    const { id } = await params;
+    if (!id || !mongoose.Types.ObjectId.isValid(id)) {
+      return NextResponse.json({ error: "Invalid quotation ID" }, { status: 400 });
+    }
+
+    await connectDB();
     const quotation = await QuotationModel.findById(id)
       .populate("companyId", "name code logoUrl taxId baseCurrency branding")
       .populate("projectId", "name code status")
@@ -35,12 +52,28 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    await connectDB();
+    const ip = getClientIpFromRequest(req);
+    const rl = rateLimit(`public-quote-patch:${ip}`, 15, 60 * 1000);
+    if (!rl.ok) {
+      return NextResponse.json(
+        { error: "Too many attempts. Please try again later." },
+        { status: 429, headers: { "Retry-After": String(Math.ceil(rl.retryAfterMs / 1000)) } }
+      );
+    }
+
     const { id } = await params;
-    const body = await req.json();
+    if (!id || !mongoose.Types.ObjectId.isValid(id)) {
+      return NextResponse.json({ error: "Invalid quotation ID" }, { status: 400 });
+    }
 
-    const { status, clientNote, clientContactName } = body;
+    let body: any;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
+    }
 
+    const status = String(body?.status || "").trim();
     if (!["approved", "rejected"].includes(status)) {
       return NextResponse.json(
         { error: "Invalid status. Must be 'approved' or 'rejected'." },
@@ -48,49 +81,72 @@ export async function PATCH(
       );
     }
 
-    const quotation = await QuotationModel.findById(id);
-    if (!quotation) {
+    await connectDB();
+    const existing = await QuotationModel.findById(id);
+    if (!existing) {
       return NextResponse.json({ error: "Quotation not found" }, { status: 404 });
     }
 
-    if (quotation.status === "draft") {
+    if (existing.status === "draft") {
       return NextResponse.json(
         { error: "Quotation is not yet open for client response." },
         { status: 400 }
       );
     }
 
-    if (quotation.status !== "sent") {
+    if (existing.status !== "sent") {
       return NextResponse.json({
         success: true,
-        message: `Quotation is already ${quotation.status}.`,
-        quotation,
+        message: `Quotation is already ${existing.status}.`,
+        quotation: existing,
       });
     }
 
-    quotation.status = status;
-    if (clientNote) {
-      quotation.internalNotes = quotation.internalNotes
-        ? `${quotation.internalNotes}\nClient Note (${clientContactName || "Client"}): ${clientNote}`
-        : `Client Note (${clientContactName || "Client"}): ${clientNote}`;
-    }
-    await quotation.save();
+    // Sanitize and bound client input to prevent Stored XSS and payload flooding
+    const rawNote = typeof body.clientNote === "string" ? body.clientNote.slice(0, 2000) : "";
+    const rawContact = typeof body.clientContactName === "string" ? body.clientContactName.slice(0, 100) : "";
+    const cleanNote = sanitizeText(rawNote).trim();
+    const cleanContact = sanitizeText(rawContact).trim();
 
-    // Log Activity
+    const nextInternalNotes = cleanNote
+      ? `${existing.internalNotes ? existing.internalNotes + "\n" : ""}Client Note (${cleanContact || "Client"}): ${cleanNote}`
+      : existing.internalNotes;
+
+    // Atomic update prevents race conditions under concurrent client response clicks
+    const quotation = await QuotationModel.findOneAndUpdate(
+      { _id: id, status: "sent" },
+      { $set: { status, internalNotes: nextInternalNotes } },
+      { returnDocument: "after" }
+    );
+
+    if (!quotation) {
+      const latest = await QuotationModel.findById(id).lean();
+      return NextResponse.json({
+        success: true,
+        message: `Quotation is already ${latest?.status || "processed"}.`,
+        quotation: latest,
+      });
+    }
+
+    // Log Activity with sanitized content
     await ActivityLogModel.create({
       companyId: quotation.companyId,
       action: status === "approved" ? "QUOTATION_APPROVED_BY_CLIENT" : "QUOTATION_REJECTED_BY_CLIENT",
       entityType: "Quotation",
       entityId: quotation._id.toString(),
-      details: `Quotation ${quotation.quotationNumber} was ${status} by client ${clientContactName || ""}.`,
+      details: `Quotation ${quotation.quotationNumber} was ${status} by client ${cleanContact || "Client"}.`,
     });
 
-    // Auto-generate client Purchase Order draft if approved
+    // Auto-generate client Purchase Order draft with standard unique sequence number if approved
     if (status === "approved") {
       const existingPO = await PurchaseOrderModel.findOne({ quotationId: quotation._id });
       if (!existingPO) {
-        const poCount = await PurchaseOrderModel.countDocuments({ companyId: quotation.companyId });
-        const poNumber = `PO-${quotation.quotationNumber.split("-").slice(1).join("-") || poCount + 1}`;
+        const company = await CompanyModel.findById(quotation.companyId).select("code").lean();
+        const { poNumber } = await generatePONumber(
+          String(quotation.createdBy),
+          (company as any)?.code || "SDT",
+          String(quotation.companyId)
+        );
 
         await PurchaseOrderModel.create({
           poNumber,
