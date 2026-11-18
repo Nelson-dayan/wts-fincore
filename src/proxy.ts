@@ -9,6 +9,19 @@ export const proxy = withAuth(
     if (path.startsWith("/admin") && role !== "admin" && role !== "super_admin") {
       return NextResponse.redirect(new URL("/employee", req.url));
     }
+
+    // Finding #03: Defend against Basic Auth leakage & ensure application never processes Basic Auth
+    const requestHeaders = new Headers(req.headers);
+    const authHeader = requestHeaders.get("authorization");
+    if (authHeader && authHeader.toLowerCase().startsWith("basic ")) {
+      requestHeaders.delete("authorization");
+      return NextResponse.next({
+        request: {
+          headers: requestHeaders,
+        },
+      });
+    }
+
     return NextResponse.next();
   },
   {

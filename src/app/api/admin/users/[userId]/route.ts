@@ -6,6 +6,7 @@ import { authErrorResponse } from "@/lib/api/route-auth";
 import { logActivity } from "@/lib/services/activity/log-activity.service";
 import { hashPassword, validatePasswordComplexity } from "@/lib/auth/password";
 import { sanitizeText } from "@/lib/security/sanitize";
+import { validatePhoneNumber } from "@/lib/security/phone-validation";
 import { getUserAccessInfo } from "@/lib/auth/user-company-access";
 import mongoose, { Types } from "mongoose";
 
@@ -213,8 +214,18 @@ export async function PATCH(req: Request, ctx: RouteCtx) {
 
     if (body.name !== undefined) updates.name = sanitizeText(body.name).trim();
     if (body.phone !== undefined) {
-      updates.phone = String(body.phone);
-      updates.phoneNumber = String(body.phone);
+      const rawPhone = String(body.phone).trim();
+      if (rawPhone !== "") {
+        const phoneCheck = validatePhoneNumber(rawPhone, { required: false });
+        if (!phoneCheck.valid) {
+          return NextResponse.json({ message: phoneCheck.error || "Invalid phone number." }, { status: 400 });
+        }
+        updates.phone = phoneCheck.normalized;
+        updates.phoneNumber = phoneCheck.normalized;
+      } else {
+        updates.phone = "";
+        updates.phoneNumber = "";
+      }
     }
     if (body.signatureUrl !== undefined) {
       updates.signatureUrl = String(body.signatureUrl);

@@ -20,4 +20,5 @@ export { UserNotificationReadModel } from "./user-notification-read.model";
 export { CustomNotificationModel } from "./custom-notification.model";
 export { ContactModel } from "./contact.model";
 export { ProjectContactAssignmentModel } from "./project-contact-assignment.model";
+export { RevokedSessionModel } from "./revoked-session.model";
 

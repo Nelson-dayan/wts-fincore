@@ -1,6 +1,7 @@
 import { USER_ROLES, type UserRole } from "@/lib/db/types/roles";
 import { validatePasswordComplexity } from "@/lib/auth/password";
 import { sanitizeText } from "@/lib/security/sanitize";
+import { validatePhoneNumber } from "@/lib/security/phone-validation";
 
 const NAME_MAX = 100;
 const EMAIL_MAX = 254;
@@ -83,19 +84,16 @@ export function parseRegisterPayload(raw: unknown): ParseRegisterResult {
   }
 
   let phoneNumber = "";
-  if (raw.phoneNumber != null && String(raw.phoneNumber).trim() !== "") {
-    const rawPhone = normalizePhoneInput(String(raw.phoneNumber)).slice(
-      0,
-      PHONE_MAX
-    );
-    phoneNumber = rawPhone;
-    if (!/^[\d+\-\s().]+$/u.test(phoneNumber)) {
+  const candidatePhone = raw.phoneNumber ?? raw.phone;
+  if (candidatePhone != null && String(candidatePhone).trim() !== "") {
+    const phoneCheck = validatePhoneNumber(candidatePhone, { required: false });
+    if (!phoneCheck.valid) {
       return {
         ok: false,
-        message:
-          "Phone can only include digits, spaces, and these symbols: + - ( ) .",
+        message: phoneCheck.error || "Phone can only include digits, spaces, and formatting symbols (+, -, parentheses).",
       };
     }
+    phoneNumber = phoneCheck.normalized!;
   }
 
   let role: UserRole | undefined;

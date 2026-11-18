@@ -9,6 +9,7 @@ import {
   recordFailedLoginPersistent,
   clearFailedLoginPersistent,
 } from "@/lib/auth/persistent-lockout";
+import { revokeSessionToken, isSessionRevoked } from "@/lib/auth/session-revocation";
 import GoogleProvider from "next-auth/providers/google";
 
 const googleClientId = process.env.GOOGLE_CLIENT_ID?.trim();
@@ -125,6 +126,20 @@ export const authOptions: NextAuthOptions = {
       return true;
     },
     async jwt({ token, user, account }) {
+      // Ensure unique token identifier (jti) is always present
+      if (!token.jti) {
+        token.jti = crypto.randomUUID();
+      }
+
+      // Finding #01: Session Invalidation Check
+      // If token JTI has been revoked after logout, immediately invalidate token claims
+      if (token.jti && (await isSessionRevoked(token.jti as string))) {
+        token.role = undefined;
+        token.sub = undefined;
+        (token as any).isRevoked = true;
+        return token;
+      }
+
       if (account?.provider === "google" && hasGoogleAuth) {
         await connectDB();
         const dbUser = await UserModel.findOne({ email: user.email?.trim().toLowerCase() });
@@ -154,7 +169,7 @@ export const authOptions: NextAuthOptions = {
       return token;
     },
     async session({ session, token }) {
-      if ((token as any).isDeactivated || !token.sub || !token.role) {
+      if ((token as any).isRevoked || (token as any).isDeactivated || !token.sub || !token.role) {
         session.user = { id: "", role: "", email: "", name: "" } as any;
         return session;
       }
@@ -163,6 +178,17 @@ export const authOptions: NextAuthOptions = {
         session.user.role = (token.role as string) ?? "employee";
       }
       return session;
+    },
+  },
+  events: {
+    async signOut(message: any) {
+      const token = message?.token;
+      if (token?.jti) {
+        const expiresAt = token.exp
+          ? new Date(token.exp * 1000)
+          : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+        await revokeSessionToken(token.jti, expiresAt, token.sub, "logout");
+      }
     },
   },
   pages: { signIn: "/login" },

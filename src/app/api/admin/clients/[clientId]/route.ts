@@ -4,6 +4,7 @@ import { ClientModel, ProjectModel } from "@/lib/db/models";
 import { authErrorResponse } from "@/lib/api/route-auth";
 import { logActivity } from "@/lib/services/activity/log-activity.service";
 import { sanitizeText } from "@/lib/security/sanitize";
+import { validatePhoneNumber } from "@/lib/security/phone-validation";
 import { authorizeResource } from "@/lib/auth/authorization";
 
 interface RouteCtx {
@@ -56,7 +57,18 @@ export async function PATCH(req: Request, ctx: RouteCtx) {
     if (body.website !== undefined) $set.website = sanitizeText(body.website).trim();
     if (body.address !== undefined) $set.address = sanitizeText(body.address).trim();
     if (body.email !== undefined) $set.email = sanitizeText(body.email).trim().toLowerCase();
-    if (body.phone !== undefined) $set.phone = sanitizeText(body.phone).trim();
+    if (body.phone !== undefined) {
+      const rawPhone = String(body.phone).trim();
+      if (rawPhone !== "") {
+        const phoneCheck = validatePhoneNumber(rawPhone, { required: false });
+        if (!phoneCheck.valid) {
+          return NextResponse.json({ message: phoneCheck.error || "Invalid phone number format." }, { status: 400 });
+        }
+        $set.phone = phoneCheck.normalized;
+      } else {
+        $set.phone = "";
+      }
+    }
     if (body.clientLogoText !== undefined) {
       const t = sanitizeText(body.clientLogoText).trim();
       $set.clientLogoText = t;

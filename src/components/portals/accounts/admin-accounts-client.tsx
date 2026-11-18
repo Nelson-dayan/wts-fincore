@@ -143,6 +143,12 @@ export function AdminAccountsClient({ apiPrefix }: { apiPrefix: string }) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const openingBal = Number(form.openingBalance);
+    if (isNaN(openingBal) || openingBal < 0) {
+      setError("Opening balance cannot be negative. Please enter 0 or a positive number.");
+      return;
+    }
+
     setSubmitting(true);
     setError("");
     try {
@@ -532,7 +538,7 @@ export function AdminAccountsClient({ apiPrefix }: { apiPrefix: string }) {
 
                 <div className="space-y-2">
                   <Label>Opening Balance</Label>
-                  <Input type="number" step="0.01" value={form.openingBalance} onChange={e => setForm({...form, openingBalance: e.target.value})} />
+                  <Input type="number" min="0" step="0.01" value={form.openingBalance} onChange={e => setForm({...form, openingBalance: e.target.value})} />
                 </div>
 
                 <div className="space-y-2 pt-2">

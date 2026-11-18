@@ -19,8 +19,21 @@ export const accountSchema = new Schema(
     provider: { type: String, default: "", trim: true }, // e.g. "Wise", "HSBC", "Stripe"
     accountNumberMasked: { type: String, default: "" },
     
-    openingBalance: { ...decimalField, default: "0" },
-    currentBalance: { ...decimalField, default: "0" }, // Cached derived state
+    openingBalance: {
+      ...decimalField,
+      default: "0",
+      validate: {
+        validator: (v: any) => {
+          const num = Number(v?.toString ? v.toString() : v);
+          return !isNaN(num) && num >= 0;
+        },
+        message: "Opening balance cannot be negative.",
+      },
+    },
+    currentBalance: {
+      ...decimalField,
+      default: "0",
+    }, // Cached derived state
     
     isPrimary: { type: Boolean, default: false },
     isActive: { type: Boolean, default: true, index: true },

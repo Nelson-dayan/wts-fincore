@@ -6,6 +6,7 @@ import { authErrorResponse } from "@/lib/api/route-auth";
 import { parsePagination, parseSearch, escapeRegex } from "@/lib/api/pagination";
 import { logActivity } from "@/lib/services/activity/log-activity.service";
 import { sanitizeText } from "@/lib/security/sanitize";
+import { validatePhoneNumber } from "@/lib/security/phone-validation";
 import { resolveAuthCompanyContext } from "@/lib/auth/company-context";
 
 export async function GET(req: Request) {
@@ -120,8 +121,17 @@ export async function POST(req: Request) {
     const name = sanitizeText(body.name).trim();
     const company = sanitizeText(body.company).trim();
     const email = sanitizeText(body.email).trim().toLowerCase();
-    const phone = sanitizeText(body.phone).trim();
     const address = sanitizeText(body.address).trim();
+
+    const phoneCheck = validatePhoneNumber(body.phone, { required: true });
+    if (!phoneCheck.valid) {
+      return NextResponse.json(
+        { message: phoneCheck.error || "Invalid phone number." },
+        { status: 400 }
+      );
+    }
+    const phone = phoneCheck.normalized!;
+
     if (!name || !company || !email || !phone || !address) {
       return NextResponse.json(
         {

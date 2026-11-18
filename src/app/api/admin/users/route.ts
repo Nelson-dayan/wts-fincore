@@ -9,6 +9,8 @@ import { registerUser } from "@/lib/register/service";
 import { publicRegisterMessage } from "@/lib/register/http-map";
 import { logActivity } from "@/lib/services/activity/log-activity.service";
 import { getUserAccessInfo } from "@/lib/auth/user-company-access";
+import { rateLimit } from "@/lib/rate-limit/memory";
+import { getClientIpFromRequest } from "@/lib/security/client-ip";
 
 export async function GET(req: Request) {
   try {
@@ -95,6 +97,22 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const session = await requireRole(["admin"]);
+
+    // Finding #02: Rate Limiting on User Account Creation
+    const clientIp = getClientIpFromRequest(req);
+    const rl = rateLimit(`admin-user-create:${session.user.id}:${clientIp}`, 15, 60 * 1000);
+    if (!rl.ok) {
+      return NextResponse.json(
+        { message: "Too many account creation requests. Please try again later." },
+        {
+          status: 429,
+          headers: {
+            "Retry-After": String(Math.ceil(rl.retryAfterMs / 1000)),
+          },
+        }
+      );
+    }
+
     const isSuperAdmin = session.user.role === "super_admin";
     const callerAccess = await getUserAccessInfo(session.user.id, session.user.role);
 

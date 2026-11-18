@@ -7,6 +7,7 @@ import { apiSuccess, apiError, standardAuthError } from "@/lib/api/standard-resp
 import { logActivity } from "@/lib/services/activity/log-activity.service";
 import { hashPassword, verifyPassword, validatePasswordComplexity } from "@/lib/auth/password";
 import { normalizePhoneInput } from "@/lib/register/validate";
+import { validatePhoneNumber } from "@/lib/security/phone-validation";
 import { getUserAccessInfo } from "@/lib/auth/user-company-access";
 
 export async function GET() {
@@ -100,10 +101,21 @@ export async function PATCH(req: Request) {
 
     // 2. Phone update
     if (body.phone !== undefined) {
-      const normalized = normalizePhoneInput(String(body.phone));
-      if (user.phone !== normalized) {
-        user.phone = normalized;
-        user.phoneNumber = normalized;
+      const rawPhone = String(body.phone).trim();
+      if (rawPhone !== "") {
+        const phoneCheck = validatePhoneNumber(rawPhone, { required: false });
+        if (!phoneCheck.valid) {
+          return apiError(phoneCheck.error || "Invalid phone number format", 400);
+        }
+        const normalized = phoneCheck.normalized!;
+        if (user.phone !== normalized) {
+          user.phone = normalized;
+          user.phoneNumber = normalized;
+          changedFields.push("phone");
+        }
+      } else if (user.phone || user.phoneNumber) {
+        user.phone = "";
+        user.phoneNumber = "";
         changedFields.push("phone");
       }
     }

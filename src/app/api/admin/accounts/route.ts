@@ -4,6 +4,8 @@ import { connectDB } from "@/lib/db/connect";
 import { AccountModel, CompanyModel } from "@/lib/db/models";
 import { authErrorResponse } from "@/lib/api/route-auth";
 import { resolveAuthCompanyContext } from "@/lib/auth/company-context";
+import { sanitizeText } from "@/lib/security/sanitize";
+import { SUPPORTED_CURRENCY_VALUES } from "@/lib/constants/finance";
 
 export async function GET(req: Request) {
   try {
@@ -54,9 +56,61 @@ export async function POST(req: Request) {
       );
     }
     
-    body.companyId = effectiveCompanyId;
-    body.createdBy = session.user.id;
-    
+    // 1. Validate Account Name
+    const name = sanitizeText(body.name).trim();
+    if (!name || name.length < 2) {
+      return NextResponse.json(
+        { message: "Account name is required and must be at least 2 characters." },
+        { status: 400 }
+      );
+    }
+    if (name.length > 100) {
+      return NextResponse.json(
+        { message: "Account name cannot exceed 100 characters." },
+        { status: 400 }
+      );
+    }
+
+    // 2. Validate Type
+    const validTypes = ["BANK", "GATEWAY", "CASH", "CRYPTO"];
+    const type = String(body.type || "").trim().toUpperCase();
+    if (!validTypes.includes(type)) {
+      return NextResponse.json(
+        { message: `Invalid account type. Must be one of: ${validTypes.join(", ")}.` },
+        { status: 400 }
+      );
+    }
+
+    // 3. Validate Currency
+    const currency = String(body.currency || "").trim().toUpperCase();
+    if (!SUPPORTED_CURRENCY_VALUES.includes(currency as any)) {
+      return NextResponse.json(
+        { message: `Invalid currency. Supported currencies: ${SUPPORTED_CURRENCY_VALUES.join(", ")}.` },
+        { status: 400 }
+      );
+    }
+
+    // 4. Validate Opening Balance (Finding #05 - Business Logic: Negative Opening Balance)
+    const rawOpening = body.openingBalance !== undefined ? Number(body.openingBalance) : 0;
+    if (typeof rawOpening !== "number" || isNaN(rawOpening) || !isFinite(rawOpening) || rawOpening < 0) {
+      return NextResponse.json(
+        { message: "Opening balance cannot be negative. Please enter a valid non-negative number (0 or greater)." },
+        { status: 400 }
+      );
+    }
+
+    // Also check currentBalance if submitted directly
+    const rawCurrent = body.currentBalance !== undefined ? Number(body.currentBalance) : rawOpening;
+    if (typeof rawCurrent !== "number" || isNaN(rawCurrent) || !isFinite(rawCurrent) || rawCurrent < 0) {
+      return NextResponse.json(
+        { message: "Current balance cannot be negative." },
+        { status: 400 }
+      );
+    }
+
+    const openingBalance = Math.round(rawOpening * 100) / 100;
+    const currentBalance = Math.round(rawCurrent * 100) / 100;
+
     if (body.isPrimary) {
       await AccountModel.updateMany(
         { companyId: effectiveCompanyId, isPrimary: true },
@@ -64,7 +118,18 @@ export async function POST(req: Request) {
       );
     }
     
-    const item = await AccountModel.create(body);
+    const item = await AccountModel.create({
+      name,
+      currency,
+      type,
+      provider: sanitizeText(body.provider).trim(),
+      accountNumberMasked: sanitizeText(body.accountNumberMasked).trim(),
+      openingBalance,
+      currentBalance,
+      isPrimary: Boolean(body.isPrimary),
+      companyId: effectiveCompanyId,
+      createdBy: session.user.id,
+    });
     return NextResponse.json({ item }, { status: 201 });
   } catch (error) {
     return authErrorResponse(error, "Failed to create account");

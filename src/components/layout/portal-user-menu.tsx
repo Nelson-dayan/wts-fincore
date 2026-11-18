@@ -199,8 +199,11 @@ export function PortalUserMenu({ portal }: { portal: "admin" | "employee" }) {
           {/* Sign Out Button */}
           <button
             type="button"
-            onClick={() => {
+            onClick={async () => {
               setOpen(false);
+              try {
+                await fetch("/api/auth/logout", { method: "POST" });
+              } catch {}
               signOut({ callbackUrl: window.location.origin + "/login" });
             }}
             className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs sm:text-sm font-medium text-destructive transition-colors hover:bg-destructive/10"

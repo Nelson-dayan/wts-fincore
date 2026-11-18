@@ -142,6 +142,15 @@ export function UserProfileClient({ portal }: { portal: "admin" | "employee" }) 
   async function handleSaveInfo(e: React.FormEvent) {
     e.preventDefault();
     if (!name.trim()) return;
+    if (phone.trim() !== "") {
+      const phoneRegex = /^\+?[0-9\s\-\(\)\.]{7,25}$/;
+      const digitsOnly = phone.replace(/\D/g, "");
+      if (!phoneRegex.test(phone.trim()) || digitsOnly.length < 7 || digitsOnly.length > 15) {
+        setError("Invalid phone number format. Must contain 7 to 15 digits (e.g. +971 50 123 4567).");
+        return;
+      }
+    }
+
     try {
       setSavingInfo(true);
       setError(null);

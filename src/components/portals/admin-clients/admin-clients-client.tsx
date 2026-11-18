@@ -62,6 +62,13 @@ export function AdminClientsClient() {
 
   async function createClient(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const phoneRegex = /^\+?[0-9\s\-\(\)\.]{7,25}$/;
+    const digitsOnly = form.phone.replace(/\D/g, "");
+    if (!phoneRegex.test(form.phone.trim()) || digitsOnly.length < 7 || digitsOnly.length > 15) {
+      setError("Invalid phone number. Must contain 7 to 15 digits (e.g. +971 50 123 4567).");
+      return;
+    }
+
     setSavingId("create");
     setError("");
     try {
@@ -85,6 +92,14 @@ export function AdminClientsClient() {
   async function saveClient(clientId: string) {
     const draft = drafts[clientId];
     if (!draft) return;
+    if (draft.phone && draft.phone.trim() !== "") {
+      const phoneRegex = /^\+?[0-9\s\-\(\)\.]{7,25}$/;
+      const digitsOnly = draft.phone.replace(/\D/g, "");
+      if (!phoneRegex.test(draft.phone.trim()) || digitsOnly.length < 7 || digitsOnly.length > 15) {
+        setError("Invalid phone number format for client. Must contain 7 to 15 digits.");
+        return;
+      }
+    }
     setSavingId(clientId);
     setError("");
     try {
