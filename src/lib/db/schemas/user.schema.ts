@@ -44,6 +44,7 @@ export const userSchema = new Schema<IUser>(
     resetPasswordExpires: { type: Date, default: null, select: false },
     failedLoginAttempts: { type: Number, default: 0 },
     lockoutUntil: { type: Date, default: null },
+    passwordChangedAt: { type: Date, default: null },
   },
   { _id: true, versionKey: false, timestamps: true }
 );

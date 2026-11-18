@@ -5,6 +5,7 @@ import { connectDB } from "@/lib/db/connect";
 import { CompanyModel, UserModel } from "@/lib/db/models";
 import { logActivity } from "@/lib/services/activity/log-activity.service";
 import { sanitizeText } from "@/lib/security/sanitize";
+import { validatePhoneNumber } from "@/lib/security/phone-validation";
 import { getUserAccessInfo } from "@/lib/auth/user-company-access";
 
 export async function GET() {
@@ -77,6 +78,15 @@ export async function POST(req: Request) {
       code = `${code}${Math.floor(10 + Math.random() * 90)}`;
     }
 
+    let validatedPhone = "";
+    if (body.phone !== undefined && body.phone !== null && String(body.phone).trim() !== "") {
+      const phoneRes = validatePhoneNumber(body.phone, { required: false });
+      if (!phoneRes.valid) {
+        return NextResponse.json({ message: phoneRes.error || "Invalid phone number." }, { status: 400 });
+      }
+      validatedPhone = phoneRes.normalized || "";
+    }
+
     const company = await CompanyModel.create({
       name,
       code,
@@ -85,7 +95,7 @@ export async function POST(req: Request) {
       address: sanitizeText(String(body.address || "")),
       contactName: sanitizeText(String(body.contactName || "")),
       email: String(body.email || "").toLowerCase(),
-      phone: String(body.phone || ""),
+      phone: validatedPhone,
       website: String(body.website || ""),
       taxId: String(body.taxId || ""),
       baseCurrency: String(body.baseCurrency || "AED").toUpperCase(),

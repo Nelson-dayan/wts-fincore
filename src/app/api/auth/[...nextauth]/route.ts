@@ -9,7 +9,7 @@ const handler = NextAuth(authOptions);
 export async function POST(req: Request, context: any) {
   try {
     const url = new URL(req.url);
-    if (url.pathname.includes("/callback/credentials")) {
+    if (url.pathname.toLowerCase().includes("/callback/credentials")) {
       const ip = getClientIpFromRequest(req);
       const rl = rateLimit(`auth-callback-ip:${ip}`, 20, 60 * 1000);
       if (!rl.ok) {

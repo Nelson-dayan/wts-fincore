@@ -20,6 +20,8 @@ import {
   UserCircle,
 } from "lucide-react";
 import { connection } from "next/server";
+import { requireSession } from "@/lib/auth/require-role";
+import { redirect } from "next/navigation";
 
 async function EmployeePortalBrand() {
   const brandLogoSrc = await getPrimaryCompanyLogoForPortal();
@@ -32,6 +34,18 @@ export default async function EmployeePortalLayout({
   children: React.ReactNode;
 }) {
   await connection();
+  try {
+    const session = await requireSession();
+    if (session.user.role === "admin" || session.user.role === "super_admin") {
+      redirect("/admin");
+    }
+  } catch (err: any) {
+    if (err && typeof err === "object" && "digest" in err && String(err.digest).startsWith("NEXT_REDIRECT")) {
+      throw err;
+    }
+    redirect("/login");
+  }
+
   return (
     <div className="flex min-h-dvh flex-col bg-background md:flex-row font-sans text-foreground antialiased">
       {/* Mobile Navigation Drawer */}

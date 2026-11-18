@@ -32,6 +32,8 @@ import {
 } from "lucide-react";
 
 import { connection } from "next/server";
+import { requireRole } from "@/lib/auth/require-role";
+import { redirect } from "next/navigation";
 
 async function AdminPortalBrand() {
   const brandLogoSrc = await getPrimaryCompanyLogoForPortal();
@@ -46,6 +48,18 @@ export default async function AdminPortalLayout({
   children: React.ReactNode;
 }) {
   await connection();
+  try {
+    await requireRole(["admin", "super_admin"]);
+  } catch (err: any) {
+    if (err && typeof err === "object" && "digest" in err && String(err.digest).startsWith("NEXT_REDIRECT")) {
+      throw err;
+    }
+    if (err?.message === "FORBIDDEN") {
+      redirect("/employee");
+    }
+    redirect("/login");
+  }
+
   return (
     <div className="flex min-h-dvh flex-col bg-background md:flex-row font-sans text-foreground antialiased">
       <CompanyContextInterceptor />

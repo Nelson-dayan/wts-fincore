@@ -3,6 +3,7 @@ import { connectDB } from "@/lib/db/connect";
 import { ContactModel, ProjectContactAssignmentModel } from "@/lib/db/models";
 import { escapeRegex } from "@/lib/api/pagination";
 import { sanitizeText } from "@/lib/security/sanitize";
+import { validatePhoneNumber } from "@/lib/security/phone-validation";
 import type { ContactData } from "@/types/contact";
 
 export interface CreateContactInput {
@@ -35,14 +36,29 @@ export interface UpdateContactInput {
 
 export async function createContact(input: CreateContactInput): Promise<ContactData> {
   await connectDB();
+
+  let cleanPhone = "";
+  if (input.phone) {
+    const v = validatePhoneNumber(input.phone, { required: false });
+    if (!v.valid) throw new Error(v.error || "Invalid phone number");
+    cleanPhone = v.normalized || "";
+  }
+
+  let cleanAltPhone = "";
+  if (input.alternatePhone) {
+    const v = validatePhoneNumber(input.alternatePhone, { required: false });
+    if (!v.valid) throw new Error(v.error || "Invalid alternate phone number");
+    cleanAltPhone = v.normalized || "";
+  }
+
   const created = await ContactModel.create({
     companyId: new mongoose.Types.ObjectId(input.companyId),
     clientId: input.clientId ? new mongoose.Types.ObjectId(input.clientId) : null,
     firstName: sanitizeText(input.firstName),
     lastName: sanitizeText(input.lastName),
     email: sanitizeText(input.email || "").toLowerCase(),
-    phone: sanitizeText(input.phone || ""),
-    alternatePhone: sanitizeText(input.alternatePhone || ""),
+    phone: cleanPhone,
+    alternatePhone: cleanAltPhone,
     jobTitle: sanitizeText(input.jobTitle || ""),
     department: sanitizeText(input.department || ""),
     notes: sanitizeText(input.notes || ""),
@@ -67,8 +83,24 @@ export async function updateContact(
   if (input.firstName !== undefined) updateData.firstName = sanitizeText(input.firstName);
   if (input.lastName !== undefined) updateData.lastName = sanitizeText(input.lastName);
   if (input.email !== undefined) updateData.email = sanitizeText(input.email).toLowerCase();
-  if (input.phone !== undefined) updateData.phone = sanitizeText(input.phone);
-  if (input.alternatePhone !== undefined) updateData.alternatePhone = sanitizeText(input.alternatePhone);
+  if (input.phone !== undefined) {
+    if (input.phone) {
+      const v = validatePhoneNumber(input.phone, { required: false });
+      if (!v.valid) throw new Error(v.error || "Invalid phone number");
+      updateData.phone = v.normalized || "";
+    } else {
+      updateData.phone = "";
+    }
+  }
+  if (input.alternatePhone !== undefined) {
+    if (input.alternatePhone) {
+      const v = validatePhoneNumber(input.alternatePhone, { required: false });
+      if (!v.valid) throw new Error(v.error || "Invalid alternate phone number");
+      updateData.alternatePhone = v.normalized || "";
+    } else {
+      updateData.alternatePhone = "";
+    }
+  }
   if (input.jobTitle !== undefined) updateData.jobTitle = sanitizeText(input.jobTitle);
   if (input.department !== undefined) updateData.department = sanitizeText(input.department);
   if (input.notes !== undefined) updateData.notes = sanitizeText(input.notes);

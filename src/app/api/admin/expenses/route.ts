@@ -141,9 +141,9 @@ export async function POST(req: Request) {
     const projectId = String(body.projectId ?? "").trim();
     const note = body.note !== undefined ? sanitizeText(body.note) : "";
 
-    if (!title || !category || amount <= 0) {
+    if (!title || !category || typeof amount !== "number" || isNaN(amount) || !Number.isFinite(amount) || amount <= 0) {
       return NextResponse.json(
-        { message: "title, category and amount (>0) are required" },
+        { message: "title, category and a valid positive amount (>0) are required" },
         { status: 400 }
       );
     }

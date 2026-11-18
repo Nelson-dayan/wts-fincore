@@ -9,7 +9,7 @@ import {
   recordFailedLoginPersistent,
   clearFailedLoginPersistent,
 } from "@/lib/auth/persistent-lockout";
-import { revokeSessionToken, isSessionRevoked } from "@/lib/auth/session-revocation";
+import { revokeSessionToken, isSessionRevoked, isUserSessionRevoked } from "@/lib/auth/session-revocation";
 import GoogleProvider from "next-auth/providers/google";
 
 const googleClientId = process.env.GOOGLE_CLIENT_ID?.trim();
@@ -126,14 +126,22 @@ export const authOptions: NextAuthOptions = {
       return true;
     },
     async jwt({ token, user, account }) {
-      // Ensure unique token identifier (jti) is always present
+      // Ensure unique token identifier (jti) is always present deterministically
       if (!token.jti) {
-        token.jti = crypto.randomUUID();
+        token.jti = token.sub ? `sess-${token.sub}-${token.iat || 0}` : crypto.randomUUID();
       }
 
       // Finding #01: Session Invalidation Check
       // If token JTI has been revoked after logout, immediately invalidate token claims
       if (token.jti && (await isSessionRevoked(token.jti as string))) {
+        token.role = undefined;
+        token.sub = undefined;
+        (token as any).isRevoked = true;
+        return token;
+      }
+
+      // Check if user-wide sessions were invalidated (e.g. password reset/change)
+      if (token.sub && (await isUserSessionRevoked(token.sub as string, token.iat as number | undefined))) {
         token.role = undefined;
         token.sub = undefined;
         (token as any).isRevoked = true;
@@ -153,10 +161,17 @@ export const authOptions: NextAuthOptions = {
       } else if (token.sub) {
         try {
           await connectDB();
-          const dbUser = await UserModel.findById(token.sub).select("role isActive").lean();
-          if (!dbUser || dbUser.isActive === false) {
+          const dbUser = await UserModel.findById(token.sub).select("role isActive passwordChangedAt").lean();
+          if (
+            !dbUser ||
+            dbUser.isActive === false ||
+            ((dbUser as any).passwordChangedAt &&
+              token.iat &&
+              (token.iat as number) * 1000 < new Date((dbUser as any).passwordChangedAt).getTime())
+          ) {
             token.role = undefined;
             token.sub = undefined;
+            (token as any).isRevoked = true;
             (token as any).isDeactivated = true;
           } else if (dbUser.role) {
             token.role = dbUser.role as string;

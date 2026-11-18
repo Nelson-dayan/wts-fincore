@@ -148,6 +148,33 @@ export async function POST(req: Request) {
 
     const body = await req.json();
 
+    const rawPaymentAmount = body?.amount !== undefined ? Number(body.amount) : Number(body?.paymentAmountGross);
+    if (
+      typeof rawPaymentAmount !== "number" ||
+      isNaN(rawPaymentAmount) ||
+      !Number.isFinite(rawPaymentAmount) ||
+      rawPaymentAmount <= 0
+    ) {
+      if (isIdempotencyEnabled && idempotencyKey) await saveIdempotencyFailed(idempotencyKey, userId);
+      return NextResponse.json(
+        { message: "Payment amount must be a valid positive number greater than 0." },
+        { status: 400 }
+      );
+    }
+
+    if (Array.isArray(body?.fees)) {
+      for (const fee of body.fees) {
+        const feeAmt = Number(fee?.amount);
+        if (typeof feeAmt !== "number" || isNaN(feeAmt) || !Number.isFinite(feeAmt) || feeAmt < 0) {
+          if (isIdempotencyEnabled && idempotencyKey) await saveIdempotencyFailed(idempotencyKey, userId);
+          return NextResponse.json(
+            { message: "Fee amount must be a valid non-negative number." },
+            { status: 400 }
+          );
+        }
+      }
+    }
+
     idempotencyKey = req.headers.get("Idempotency-Key")?.trim() ?? null;
     if (idempotencyKey) {
       try {

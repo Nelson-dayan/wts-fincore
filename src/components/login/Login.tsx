@@ -27,7 +27,7 @@ export default async function Login() {
 
   if (session) {
     const role = session.user?.role;
-    if (role === "admin") {
+    if (role === "admin" || role === "super_admin") {
       redirect("/admin");
     } else {
       redirect("/employee");

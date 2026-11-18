@@ -87,12 +87,21 @@ export async function withdraw(
     );
   }
   
-  // Update Account Balance (Negative increment for withdrawal)
-  await AccountModel.updateOne(
-    { _id: accountId },
+  // Update Account Balance (Negative increment for withdrawal) with atomic balance guard
+  const updateResult = await AccountModel.updateOne(
+    {
+      _id: accountId,
+      currentBalance: { $gte: Types.Decimal128.fromString(numAmount.toString()) },
+    },
     { $inc: { currentBalance: -numAmount } },
     { session }
   );
+
+  if (updateResult.matchedCount === 0) {
+    throw new Error(
+      `Insufficient funds: Account "${account.name}" does not have sufficient balance (${numAmount} ${account.currency}) to withdraw`
+    );
+  }
 
   const updatedAccount = await AccountModel.findById(accountId).session(session);
   if (!updatedAccount) throw new Error("Account not found after update");

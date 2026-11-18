@@ -178,6 +178,9 @@ export function normalizePagesInput(raw: unknown): QuotationPageInput[] {
       if (!Number.isFinite(quantity) || quantity < 0) {
         throw new Error("Each line item needs a valid quantity");
       }
+      if (!Number.isFinite(price) || price < 0) {
+        throw new Error("Each line item needs a valid non-negative price");
+      }
       items.push({
         number,
         name,

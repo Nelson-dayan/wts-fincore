@@ -9,11 +9,17 @@ export async function POST(req: Request) {
       secret: process.env.NEXTAUTH_SECRET,
     });
 
-    if (token?.jti) {
-      const expiresAt = token.exp
+    const jti = token?.jti
+      ? String(token.jti)
+      : token?.sub
+      ? `sess-${token.sub}-${token.iat || 0}`
+      : null;
+
+    if (jti) {
+      const expiresAt = token?.exp
         ? new Date(Number(token.exp) * 1000)
         : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
-      await revokeSessionToken(String(token.jti), expiresAt, token.sub, "logout_api");
+      await revokeSessionToken(jti, expiresAt, token?.sub, "logout_api");
     }
 
     const response = NextResponse.json({

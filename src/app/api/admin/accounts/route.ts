@@ -99,17 +99,25 @@ export async function POST(req: Request) {
       );
     }
 
-    // Also check currentBalance if submitted directly
-    const rawCurrent = body.currentBalance !== undefined ? Number(body.currentBalance) : rawOpening;
-    if (typeof rawCurrent !== "number" || isNaN(rawCurrent) || !isFinite(rawCurrent) || rawCurrent < 0) {
-      return NextResponse.json(
-        { message: "Current balance cannot be negative." },
-        { status: 400 }
-      );
+    // Parity enforcement: currentBalance on creation must strictly equal openingBalance
+    if (body.currentBalance !== undefined) {
+      const rawCurrent = Number(body.currentBalance);
+      if (typeof rawCurrent !== "number" || isNaN(rawCurrent) || !isFinite(rawCurrent) || rawCurrent < 0) {
+        return NextResponse.json(
+          { message: "Current balance cannot be negative." },
+          { status: 400 }
+        );
+      }
+      if (Math.abs(rawCurrent - rawOpening) > 0.0001) {
+        return NextResponse.json(
+          { message: "Initial current balance must equal opening balance upon account creation." },
+          { status: 400 }
+        );
+      }
     }
 
     const openingBalance = Math.round(rawOpening * 100) / 100;
-    const currentBalance = Math.round(rawCurrent * 100) / 100;
+    const currentBalance = openingBalance;
 
     if (body.isPrimary) {
       await AccountModel.updateMany(

@@ -12,15 +12,26 @@ export async function POST(req: Request) {
   try {
     await connectDB();
 
-    const { paymentId, invoiceId, amount } = (await req.json()) as {
-      paymentId: string;
-      invoiceId: string;
-      amount: number;
-    };
+    const body = await req.json();
+    const paymentId = String(body?.paymentId || "").trim();
+    const invoiceId = String(body?.invoiceId || "").trim();
+    const rawAmount = Number(body?.amount);
 
-    if (!paymentId || !invoiceId || amount <= 0) {
-      return NextResponse.json({ message: "Invalid parameters" }, { status: 400 });
+    if (
+      !paymentId ||
+      !invoiceId ||
+      typeof rawAmount !== "number" ||
+      isNaN(rawAmount) ||
+      !isFinite(rawAmount) ||
+      rawAmount <= 0
+    ) {
+      return NextResponse.json(
+        { message: "Invalid parameters: paymentId, invoiceId, and a positive finite amount are required." },
+        { status: 400 }
+      );
     }
+
+    const amount = rawAmount;
 
     // 1. Fetch Payment & Invoice
     const payment = await PaymentModel.findOne({ _id: paymentId, isDeleted: { $ne: true } });

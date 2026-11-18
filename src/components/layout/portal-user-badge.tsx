@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
-import { User, ShieldCheck, ChevronRight } from "lucide-react";
+import { User, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
 
 export function PortalUserBadge({ portal = "employee" }: { portal?: "admin" | "employee" }) {
@@ -72,20 +72,6 @@ export function PortalUserBadge({ portal = "employee" }: { portal?: "admin" | "e
 
         <ChevronRight className="size-4 text-muted-foreground/60 transition-transform group-hover:translate-x-0.5 group-hover:text-foreground shrink-0" />
       </Link>
-
-      {/* Admin Switcher for Employees with Admin privileges */}
-      {portal === "employee" && (role === "admin" || role === "super_admin") ? (
-        <Link
-          href="/admin"
-          className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-medium text-primary transition-colors hover:bg-primary/10"
-        >
-          <span className="flex items-center gap-1.5">
-            <ShieldCheck className="size-3.5" />
-            Switch to Admin Portal
-          </span>
-          <ChevronRight className="size-3 opacity-60" />
-        </Link>
-      ) : null}
     </div>
   );
 }

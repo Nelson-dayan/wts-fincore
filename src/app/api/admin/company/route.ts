@@ -7,6 +7,7 @@ import { logActivity } from "@/lib/services/activity/log-activity.service";
 import { isImageSrc } from "@/lib/utils/is-image-src";
 import { CompanyHierarchyService } from "@/lib/services/business/company-hierarchy.service";
 import { sanitizeText } from "@/lib/security/sanitize";
+import { validatePhoneNumber } from "@/lib/security/phone-validation";
 
 import { resolveAuthCompanyContext } from "@/lib/auth/company-context";
 
@@ -63,7 +64,17 @@ export async function PATCH(req: Request) {
     if (body.address !== undefined) updates.address = sanitizeText(String(body.address));
     if (body.contactName !== undefined) updates.contactName = sanitizeText(String(body.contactName));
     if (body.email !== undefined) updates.email = String(body.email).toLowerCase();
-    if (body.phone !== undefined) updates.phone = String(body.phone);
+    if (body.phone !== undefined) {
+      if (body.phone !== null && String(body.phone).trim() !== "") {
+        const phoneRes = validatePhoneNumber(body.phone, { required: false });
+        if (!phoneRes.valid) {
+          return NextResponse.json({ message: phoneRes.error || "Invalid phone number." }, { status: 400 });
+        }
+        updates.phone = phoneRes.normalized || "";
+      } else {
+        updates.phone = "";
+      }
+    }
     if (body.website !== undefined) updates.website = String(body.website);
     if (body.taxId !== undefined) updates.taxId = String(body.taxId);
     if (body.baseCurrency !== undefined) updates.baseCurrency = String(body.baseCurrency);

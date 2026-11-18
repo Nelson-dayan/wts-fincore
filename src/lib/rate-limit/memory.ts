@@ -10,8 +10,19 @@ const MAX_KEYS = 50_000;
 
 function prune(now: number) {
   if (buckets.size <= MAX_KEYS) return;
+  // Pass 1: Prune expired entries
   for (const [k, b] of buckets) {
     if (now > b.resetAt) buckets.delete(k);
+  }
+  // Pass 2: If size still exceeds MAX_KEYS (e.g. burst requests within window), evict oldest entries
+  if (buckets.size > MAX_KEYS) {
+    const excess = buckets.size - MAX_KEYS;
+    let evicted = 0;
+    for (const k of buckets.keys()) {
+      buckets.delete(k);
+      evicted++;
+      if (evicted >= excess) break;
+    }
   }
 }
 
@@ -85,5 +96,13 @@ export function clearFailedLogin(key: string): void {
 
 export function clearRateLimit(key: string): void {
   buckets.delete(key);
+}
+
+export function __getBucketsSize(): number {
+  return buckets.size;
+}
+
+export function __clearAllBuckets(): void {
+  buckets.clear();
 }
 

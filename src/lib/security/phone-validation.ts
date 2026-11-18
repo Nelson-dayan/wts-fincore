@@ -15,7 +15,7 @@ export interface PhoneValidationResult {
   error?: string;
 }
 
-const PHONE_REGEX = /^\+?[0-9\s\-\(\)\.]{7,25}$/;
+const PHONE_REGEX = /^\+?[0-9 \-\(\)\.]{7,25}$/;
 const SCRIPT_OR_HTML_PATTERN = /<[^>]*>|javascript:|data:|vbscript:|alert\(|[<>'"`]/i;
 
 export function validatePhoneNumber(
@@ -42,7 +42,15 @@ export function validatePhoneNumber(
     return { valid: true, normalized: "" };
   }
 
-  // 1. Immediate rejection of malicious markup or XSS payloads
+  // 1. Immediate rejection of control characters (newlines, carriage returns, tabs)
+  if (/[\r\n\t\f\v]/.test(trimmed)) {
+    return {
+      valid: false,
+      error: "Invalid phone number: line breaks, tabs, and control characters are prohibited.",
+    };
+  }
+
+  // 2. Immediate rejection of malicious markup or XSS payloads
   if (SCRIPT_OR_HTML_PATTERN.test(trimmed)) {
     return {
       valid: false,

@@ -30,6 +30,7 @@ export interface IUser {
   resetPasswordExpires?: Date | null;
   failedLoginAttempts?: number;
   lockoutUntil?: Date | null;
+  passwordChangedAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }

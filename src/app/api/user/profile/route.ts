@@ -9,6 +9,7 @@ import { hashPassword, verifyPassword, validatePasswordComplexity } from "@/lib/
 import { normalizePhoneInput } from "@/lib/register/validate";
 import { validatePhoneNumber } from "@/lib/security/phone-validation";
 import { getUserAccessInfo } from "@/lib/auth/user-company-access";
+import { revokeAllUserSessions } from "@/lib/auth/session-revocation";
 
 export async function GET() {
   try {
@@ -166,12 +167,17 @@ export async function PATCH(req: Request) {
       user.password = await hashPassword(newPass);
       user.resetPasswordToken = null;
       user.resetPasswordExpires = null;
+      user.passwordChangedAt = new Date();
       passwordChanged = true;
       changedFields.push("password");
     }
 
     if (changedFields.length > 0) {
       await user.save();
+
+      if (passwordChanged) {
+        await revokeAllUserSessions(user._id.toString(), "password_change");
+      }
 
       await logActivity({
         userId: session.user.id,

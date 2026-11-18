@@ -4,6 +4,7 @@ import { ContactModel } from "@/lib/db/models";
 import { authorizeResource } from "@/lib/auth/authorization";
 import { authErrorResponse } from "@/lib/api/route-auth";
 import { deleteContact, getContactById, updateContact } from "@/lib/services/business/contact.service";
+import { validatePhoneNumber } from "@/lib/security/phone-validation";
 
 export async function GET(
   req: Request,
@@ -58,6 +59,20 @@ export async function PUT(
     }
 
     const body = await req.json();
+
+    if (body.phone !== undefined && body.phone !== null && String(body.phone).trim() !== "") {
+      const phoneRes = validatePhoneNumber(body.phone, { required: false });
+      if (!phoneRes.valid) {
+        return NextResponse.json({ message: phoneRes.error || "Invalid phone number." }, { status: 400 });
+      }
+    }
+
+    if (body.alternatePhone !== undefined && body.alternatePhone !== null && String(body.alternatePhone).trim() !== "") {
+      const altRes = validatePhoneNumber(body.alternatePhone, { required: false });
+      if (!altRes.valid) {
+        return NextResponse.json({ message: altRes.error || "Invalid alternate phone number." }, { status: 400 });
+      }
+    }
 
     const updated = await updateContact(contactId, {
       clientId: body.clientId !== undefined ? (body.clientId ? String(body.clientId) : null) : undefined,

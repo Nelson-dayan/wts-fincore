@@ -7,8 +7,8 @@ import {
   User, 
   ChevronDown, 
   LogOut, 
-  ShieldCheck, 
-  Briefcase, 
+  ShieldCheck,
+  Briefcase,
   ExternalLink,
   Sparkles,
   Check
@@ -171,7 +171,7 @@ export function PortalUserMenu({ portal }: { portal: "admin" | "employee" }) {
               <span>My Profile & Settings</span>
             </Link>
 
-            {portal === "admin" ? (
+            {portal === "admin" && (role === "admin" || role === "super_admin") ? (
               <Link
                 href="/employee"
                 onClick={() => setOpen(false)}
@@ -181,7 +181,7 @@ export function PortalUserMenu({ portal }: { portal: "admin" | "employee" }) {
                 <span>Employee Portal View</span>
                 <ExternalLink className="size-3 ml-auto opacity-60" />
               </Link>
-            ) : role === "admin" || role === "super_admin" ? (
+            ) : portal === "employee" && (role === "admin" || role === "super_admin") ? (
               <Link
                 href="/admin"
                 onClick={() => setOpen(false)}

@@ -4,6 +4,7 @@ import { authErrorResponse } from "@/lib/api/route-auth";
 import { parseSearch } from "@/lib/api/pagination";
 import { createContact, listContacts } from "@/lib/services/business/contact.service";
 import { sanitizeText } from "@/lib/security/sanitize";
+import { validatePhoneNumber } from "@/lib/security/phone-validation";
 import { resolveAuthCompanyContext } from "@/lib/auth/company-context";
 
 export async function GET(req: Request) {
@@ -40,6 +41,20 @@ export async function POST(req: Request) {
 
     if (!firstName || !lastName) {
       return NextResponse.json({ message: "First name and last name are required." }, { status: 400 });
+    }
+
+    if (body.phone !== undefined && body.phone !== null && String(body.phone).trim() !== "") {
+      const phoneRes = validatePhoneNumber(body.phone, { required: false });
+      if (!phoneRes.valid) {
+        return NextResponse.json({ message: phoneRes.error || "Invalid phone number." }, { status: 400 });
+      }
+    }
+
+    if (body.alternatePhone !== undefined && body.alternatePhone !== null && String(body.alternatePhone).trim() !== "") {
+      const altRes = validatePhoneNumber(body.alternatePhone, { required: false });
+      if (!altRes.valid) {
+        return NextResponse.json({ message: altRes.error || "Invalid alternate phone number." }, { status: 400 });
+      }
     }
 
     const targetCompanyId = body.companyId || req.headers.get("x-company-id");

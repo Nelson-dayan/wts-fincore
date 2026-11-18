@@ -65,9 +65,15 @@ export function LoginForm() {
     const role = session?.user?.role as string | undefined;
 
     const callbackUrl = searchParams?.get("callbackUrl");
+    const isAdmin = role === "admin" || role === "super_admin";
     if (callbackUrl && callbackUrl.startsWith("/") && !callbackUrl.startsWith("//")) {
-      router.push(callbackUrl);
-    } else if (role === "admin") {
+      // Validate callbackUrl: prevent employees from inappropriately routing to /admin
+      if (callbackUrl.startsWith("/admin") && !isAdmin) {
+        router.push("/employee");
+      } else {
+        router.push(callbackUrl);
+      }
+    } else if (isAdmin) {
       router.push("/admin");
     } else {
       router.push("/employee");
