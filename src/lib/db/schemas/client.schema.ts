@@ -43,6 +43,8 @@ export const clientSchema = new Schema(
       index: true,
     },
     createdBy: { type: Types.ObjectId, ref: "User", required: true, index: true },
+    deletedAt: { type: Date, default: null, index: true },
+    deletedBy: { type: Types.ObjectId, ref: "User", default: null },
   },
   schemaOptions
 );

@@ -126,14 +126,21 @@ export const authOptions: NextAuthOptions = {
       return true;
     },
     async jwt({ token, user, account }) {
+      // Assign a stable session ID (sid) at initial sign-in so all refreshed tokens share it.
+      if (user && !token.sid) {
+        token.sid = crypto.randomUUID();
+      }
       // Ensure unique token identifier (jti) is always present deterministically
       if (!token.jti) {
         token.jti = token.sub ? `sess-${token.sub}-${token.iat || 0}` : crypto.randomUUID();
       }
 
-      // Finding #01: Session Invalidation Check
-      // If token JTI has been revoked after logout, immediately invalidate token claims
-      if (token.jti && (await isSessionRevoked(token.jti as string))) {
+      // Finding #01 / NGL-07: Session Invalidation Check
+      // If session ID (sid) or token JTI has been revoked after logout, immediately invalidate claims
+      if (
+        (token.sid && (await isSessionRevoked(String(token.sid)))) ||
+        (token.jti && (await isSessionRevoked(String(token.jti))))
+      ) {
         token.role = undefined;
         token.sub = undefined;
         (token as any).isRevoked = true;
@@ -198,11 +205,14 @@ export const authOptions: NextAuthOptions = {
   events: {
     async signOut(message: any) {
       const token = message?.token;
+      const expiresAt = token?.exp
+        ? new Date(Number(token.exp) * 1000)
+        : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+      if (token?.sid) {
+        await revokeSessionToken(String(token.sid), expiresAt, token.sub, "logout");
+      }
       if (token?.jti) {
-        const expiresAt = token.exp
-          ? new Date(token.exp * 1000)
-          : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
-        await revokeSessionToken(token.jti, expiresAt, token.sub, "logout");
+        await revokeSessionToken(String(token.jti), expiresAt, token.sub, "logout");
       }
     },
   },

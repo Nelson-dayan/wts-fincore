@@ -1,10 +1,50 @@
 "use client";
 
+import {
+  MAX_IMAGE_UPLOAD_BYTES,
+  validateImageMagicBytes,
+  validateUploadFilename,
+} from "@/lib/security/image-upload-validation";
+
 /**
- * Read an image file as a data URL that PDFKit can embed (JPEG / PNG / GIF).
- * Other types (WebP, SVG, etc.) are rasterized to PNG in the browser.
+ * Read and strictly validate an image file as a PDF-safe data URL (JPEG / PNG / GIF).
+ * Rejects invalid filenames, traversal sequences, oversized files, non-image magic bytes,
+ * and polyglot payloads. WebP/SVG are rasterized to PNG; failures throw rather than falling back.
  */
 export async function readFileAsPdfSafeDataUrl(file: File): Promise<string> {
+  const nameCheck = validateUploadFilename(file.name);
+  if (!nameCheck.valid) {
+    throw new Error(nameCheck.error || "Invalid filename.");
+  }
+
+  if (file.size <= 0 || file.size > MAX_IMAGE_UPLOAD_BYTES) {
+    throw new Error("File size must be between 1 byte and 2MB.");
+  }
+
+  const ext = file.name.trim().split(".").pop()?.toLowerCase() ?? "";
+
+  if (ext === "svg") {
+    const svgText = await file.text();
+    const lower = svgText.toLowerCase();
+    if (
+      !lower.includes("<svg") ||
+      lower.includes("<script") ||
+      lower.includes("javascript:") ||
+      /\son[a-z]+\s*=/i.test(svgText)
+    ) {
+      throw new Error("Unsafe or invalid SVG file.");
+    }
+    const svgDataUrl = `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(svgText)))}`;
+    return await rasterizeImageDataUrlToPng(svgDataUrl);
+  }
+
+  // Validate actual magic bytes for raster formats
+  const headerBuffer = await file.slice(0, 4096).arrayBuffer();
+  const magicCheck = validateImageMagicBytes(new Uint8Array(headerBuffer));
+  if (!magicCheck.valid || !magicCheck.detectedMime) {
+    throw new Error(magicCheck.error || "Invalid image file content.");
+  }
+
   const raw = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result ?? ""));
@@ -12,26 +52,16 @@ export async function readFileAsPdfSafeDataUrl(file: File): Promise<string> {
     reader.readAsDataURL(file);
   });
 
-  const head = raw.slice(0, 64).toLowerCase();
-  if (!head.startsWith("data:image/")) {
-    return raw;
-  }
-  const semi = raw.indexOf(";");
-  const mime = semi === -1 ? "" : raw.slice(5, semi).toLowerCase();
   if (
-    mime === "image/jpeg" ||
-    mime === "image/jpg" ||
-    mime === "image/png" ||
-    mime === "image/gif"
+    magicCheck.detectedMime === "image/jpeg" ||
+    magicCheck.detectedMime === "image/png" ||
+    magicCheck.detectedMime === "image/gif"
   ) {
     return raw;
   }
-  try {
-    return await rasterizeImageDataUrlToPng(raw);
-  } catch {
-    /* Still return original so <img> previews work; PDF may skip unsupported types. */
-    return raw;
-  }
+
+  // WebP -> rasterize to PNG
+  return await rasterizeImageDataUrlToPng(raw);
 }
 
 async function rasterizeImageDataUrlToPng(dataUrl: string): Promise<string> {

@@ -92,7 +92,22 @@ export async function PATCH(req: Request, ctx: RouteCtx) {
       groupIds?: string[];
       groupViewAccess?: boolean;
       primaryCompanyId?: string;
+      isAdmin?: unknown;
+      isSuperAdmin?: unknown;
+      permissions?: unknown;
     };
+
+    // AO-3: Explicitly reject unknown privileged fields rather than silently ignoring them
+    if (
+      body.isAdmin !== undefined ||
+      body.isSuperAdmin !== undefined ||
+      body.permissions !== undefined
+    ) {
+      return NextResponse.json(
+        { message: "Unsupported or privileged fields (isAdmin, isSuperAdmin, permissions) are not allowed." },
+        { status: 400 }
+      );
+    }
 
     const targetUser = await UserModel.findById(userId)
       .select("_id role email isActive companyIds primaryCompanyId companyMemberships defaultCompanyId")

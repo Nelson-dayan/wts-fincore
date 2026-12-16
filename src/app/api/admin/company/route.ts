@@ -8,6 +8,7 @@ import { isImageSrc } from "@/lib/utils/is-image-src";
 import { CompanyHierarchyService } from "@/lib/services/business/company-hierarchy.service";
 import { sanitizeText } from "@/lib/security/sanitize";
 import { validatePhoneNumber } from "@/lib/security/phone-validation";
+import { validateServerImageSrc } from "@/lib/security/image-upload-validation";
 
 import { resolveAuthCompanyContext } from "@/lib/auth/company-context";
 
@@ -104,6 +105,20 @@ export async function PATCH(req: Request) {
     const finalLogo = logoImg ?? bodyBranding.logoUrl ?? body.logoUrl ?? (isImageSrc(current?.logoText) ? current?.logoText : currentBranding.logoUrl) ?? "";
     const finalSig = sigImg ?? bodyBranding.signatureUrl ?? body.signatureUrl ?? (isImageSrc(current?.signatureText) ? current?.signatureText : currentBranding.signatureUrl) ?? "";
     const finalSeal = bodyBranding.companySealUrl ?? body.companySealUrl ?? currentBranding.companySealUrl ?? "";
+
+    for (const [field, val] of [
+      ["Company logo", finalLogo],
+      ["Authorized signature", finalSig],
+      ["Company stamp/seal", finalSeal],
+    ] as const) {
+      const check = validateServerImageSrc(val);
+      if (!check.valid) {
+        return NextResponse.json(
+          { message: `${field}: ${check.error || "Invalid image."}` },
+          { status: 400 }
+        );
+      }
+    }
 
     updates.logoText = finalLogo;
     updates.signatureText = finalSig;

@@ -7,7 +7,9 @@ import { parsePagination, parseSearch, escapeRegex } from "@/lib/api/pagination"
 import { logActivity } from "@/lib/services/activity/log-activity.service";
 import { sanitizeText } from "@/lib/security/sanitize";
 import { validatePhoneNumber } from "@/lib/security/phone-validation";
+import { validateServerImageSrc } from "@/lib/security/image-upload-validation";
 import { resolveAuthCompanyContext } from "@/lib/auth/company-context";
+import { enforceApiRateLimit } from "@/lib/rate-limit/api-rate-limit";
 
 export async function GET(req: Request) {
   try {
@@ -15,6 +17,8 @@ export async function GET(req: Request) {
     const { page, limit, skip } = parsePagination(url.searchParams);
     const q = parseSearch(url.searchParams);
     const session = await requireRole(["admin"]);
+    const rlRes = enforceApiRateLimit(req, "admin-clients-get", session.user.id, 60, 60 * 1000);
+    if (rlRes) return rlRes;
     await connectDB();
     const targetCompanyId = req.headers.get("x-company-id") || url.searchParams.get("companyId");
     const scopeMode = (req.headers.get("x-scope-mode") || url.searchParams.get("scopeMode")) as "single" | "group" || "single";
@@ -25,7 +29,7 @@ export async function GET(req: Request) {
     const primaryCompany = await CompanyModel.findOne({ isPrimary: true, isActive: true, deletedAt: null }).select("_id").lean();
     const isPrimaryActive = primaryCompany && allowedCompanyIds.includes(String(primaryCompany._id));
 
-    const filter: Record<string, unknown> = {};
+    const filter: Record<string, unknown> = { deletedAt: null };
     if (isPrimaryActive) {
       filter.$or = [
         { companyId: { $in: allowedCompanyIds } },
@@ -83,6 +87,8 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const session = await requireRole(["admin"]);
+    const rlRes = enforceApiRateLimit(req, "admin-clients-get", session.user.id, 60, 60 * 1000);
+    if (rlRes) return rlRes;
     await connectDB();
     const url = new URL(req.url);
     const body = (await req.json()) as {
@@ -140,6 +146,21 @@ export async function POST(req: Request) {
         },
         { status: 400 }
       );
+    }
+
+    for (const [label, rawVal] of [
+      ["Client logo", body.clientLogoText],
+      ["Client signature", body.clientSignatureText],
+    ] as const) {
+      if (typeof rawVal === "string" && (rawVal.trim().startsWith("data:") || rawVal.trim().includes("://") || rawVal.trim().startsWith("/"))) {
+        const imgCheck = validateServerImageSrc(rawVal);
+        if (!imgCheck.valid) {
+          return NextResponse.json(
+            { message: `${label}: ${imgCheck.error || "Invalid image."}` },
+            { status: 400 }
+          );
+        }
+      }
     }
 
     const created = await ClientModel.create({

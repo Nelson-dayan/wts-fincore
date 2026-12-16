@@ -1,5 +1,8 @@
 import { withAuth } from "next-auth/middleware";
 import { NextResponse } from "next/server";
+import { isSameOriginRequest, verifyCsrfTokenFromRequest } from "@/lib/security/csrf";
+
+const STATE_CHANGING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
 export const proxy = withAuth(
   function proxy(req) {
@@ -24,6 +27,22 @@ export const proxy = withAuth(
     if (proxyAuthHeader) {
       requestHeaders.delete("proxy-authorization");
       modified = true;
+    }
+
+    // NGL-01 / NGL-08: Enforce same-origin & CSRF checks on state-changing API requests
+    if (path.startsWith("/api/") && STATE_CHANGING_METHODS.has(req.method.toUpperCase())) {
+      if (!isSameOriginRequest(req)) {
+        return NextResponse.json(
+          { message: "Cross-origin state-changing request rejected" },
+          { status: 403 }
+        );
+      }
+      if (req.headers.has("x-csrf-token") && !verifyCsrfTokenFromRequest(req)) {
+        return NextResponse.json(
+          { message: "Invalid CSRF token" },
+          { status: 403 }
+        );
+      }
     }
 
     // Portal Protection: Restrict admin routes to admin and super_admin roles

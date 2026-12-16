@@ -10,6 +10,7 @@ import { publicRegisterMessage } from "@/lib/register/http-map";
 import { logActivity } from "@/lib/services/activity/log-activity.service";
 import { getUserAccessInfo } from "@/lib/auth/user-company-access";
 import { rateLimit } from "@/lib/rate-limit/memory";
+import { enforceApiRateLimit } from "@/lib/rate-limit/api-rate-limit";
 import { getClientIpFromRequest } from "@/lib/security/client-ip";
 
 export async function GET(req: Request) {
@@ -18,6 +19,8 @@ export async function GET(req: Request) {
     const { page, limit, skip } = parsePagination(url.searchParams);
     const q = parseSearch(url.searchParams);
     const session = await requireRole(["admin"]);
+    const rlRes = enforceApiRateLimit(req, "admin-users-get", session.user.id, 60, 60 * 1000);
+    if (rlRes) return rlRes;
     await connectDB();
 
     const callerAccess = await getUserAccessInfo(session.user.id, session.user.role);
@@ -97,6 +100,8 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const session = await requireRole(["admin"]);
+    const rlRes = enforceApiRateLimit(req, "admin-users-get", session.user.id, 60, 60 * 1000);
+    if (rlRes) return rlRes;
 
     // Finding #02: Rate Limiting on User Account Creation
     const clientIp = getClientIpFromRequest(req);

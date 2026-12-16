@@ -13,6 +13,7 @@ import { authErrorResponse } from "@/lib/api/route-auth";
 import { authorizeResource } from "@/lib/auth/authorization";
 import { parseSearch, escapeRegex } from "@/lib/api/pagination";
 import { getEmployeeAssignedProjectIdStrings } from "@/lib/auth/employee-resource-access";
+import { enforceApiRateLimit } from "@/lib/rate-limit/api-rate-limit";
 
 export async function GET(req: Request) {
   try {
@@ -35,6 +36,9 @@ export async function GET(req: Request) {
     if (!auth.authorized) {
       return NextResponse.json({ items: [] });
     }
+
+    const rlRes = enforceApiRateLimit(req, "admin-search-get", auth.session.user.id, 60, 60 * 1000);
+    if (rlRes) return rlRes;
 
     await connectDB();
     const companyContext = auth.context;
@@ -75,6 +79,7 @@ export async function GET(req: Request) {
       }).limit(5).lean(),
       ClientModel.find({ 
         ...companyFilter,
+        deletedAt: null,
         $or: [
           { name: regex },
           { company: regex },

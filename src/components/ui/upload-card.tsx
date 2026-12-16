@@ -39,6 +39,9 @@ export function UploadCard({
   const [progress, setProgress] =
     React.useState(0);
 
+  const [uploadError, setUploadError] =
+    React.useState<string | null>(null);
+
   const simulateProgress = () => {
     let current = 0;
 
@@ -56,11 +59,13 @@ export function UploadCard({
   };
 
   const processFile = async (file: File) => {
+    setUploadError(null);
+    let progressInterval: ReturnType<typeof setInterval> | undefined;
     try {
       setIsUploading(true);
       setProgress(0);
 
-      const progressInterval =
+      progressInterval =
         simulateProgress();
 
       const safeDataUrl =
@@ -78,10 +83,10 @@ export function UploadCard({
         setProgress(0);
       }, 400);
     } catch (error) {
-      console.error(
-        "Failed to read file",
-        error
-      );
+      if (progressInterval) clearInterval(progressInterval);
+      const message =
+        error instanceof Error ? error.message : "Invalid image file.";
+      setUploadError(message);
 
       setIsUploading(false);
       setProgress(0);
@@ -207,8 +212,13 @@ export function UploadCard({
               {label}
             </p>
             <p className="text-[10px] text-muted-foreground">
-              PNG, JPG, SVG • Max 2MB
+              PNG, JPG, GIF, WebP, SVG • Max 2MB
             </p>
+            {uploadError && (
+              <p className="mt-1 text-[11px] font-medium text-destructive">
+                {uploadError}
+              </p>
+            )}
           </div>
 
           {value && !isUploading && (

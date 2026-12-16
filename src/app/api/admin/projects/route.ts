@@ -16,10 +16,13 @@ import { logActivity } from "@/lib/services/activity/log-activity.service";
 import { decimalToNumber } from "@/lib/services/business/money";
 import { resolveAuthCompanyContext } from "@/lib/auth/company-context";
 import { sanitizeText } from "@/lib/security/sanitize";
+import { enforceApiRateLimit } from "@/lib/rate-limit/api-rate-limit";
 
 export async function GET(req: Request) {
   try {
     const session = await requireRole(["admin", "employee"]);
+    const rlRes = enforceApiRateLimit(req, "admin-projects-get", session.user.id, 60, 60 * 1000);
+    if (rlRes) return rlRes;
     await connectDB();
     const url = new URL(req.url);
     const { page, limit, skip } = parsePagination(url.searchParams);

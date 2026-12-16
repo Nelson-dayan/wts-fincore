@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
-import { useSession, signOut } from "next-auth/react";
+import { useSession, signOut, getCsrfToken } from "next-auth/react";
 import Link from "next/link";
 import { 
   User, 
@@ -178,7 +178,15 @@ export function PortalUserMenu({ portal }: { portal: "admin" | "employee" }) {
             onClick={async () => {
               setOpen(false);
               try {
-                await fetch("/api/auth/logout", { method: "POST" });
+                const csrfToken = await getCsrfToken();
+                await fetch("/api/auth/logout", {
+                  method: "POST",
+                  headers: {
+                    "Content-Type": "application/json",
+                    ...(csrfToken ? { "X-CSRF-Token": csrfToken } : {}),
+                  },
+                  body: JSON.stringify({ csrfToken }),
+                });
               } catch {}
               signOut({ callbackUrl: window.location.origin + "/login" });
             }}

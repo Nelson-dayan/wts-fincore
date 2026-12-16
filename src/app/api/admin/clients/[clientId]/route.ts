@@ -5,6 +5,7 @@ import { authErrorResponse } from "@/lib/api/route-auth";
 import { logActivity } from "@/lib/services/activity/log-activity.service";
 import { sanitizeText } from "@/lib/security/sanitize";
 import { validatePhoneNumber } from "@/lib/security/phone-validation";
+import { validateServerImageSrc } from "@/lib/security/image-upload-validation";
 import { authorizeResource } from "@/lib/auth/authorization";
 
 interface RouteCtx {
@@ -16,7 +17,7 @@ export async function PATCH(req: Request, ctx: RouteCtx) {
     await connectDB();
     const { clientId } = await ctx.params;
 
-    const existingClient = await ClientModel.findById(clientId).select("companyId").lean();
+    const existingClient = await ClientModel.findOne({ _id: clientId, deletedAt: null }).select("companyId").lean();
     if (!existingClient) {
       return NextResponse.json({ message: "Client not found" }, { status: 404 });
     }
@@ -71,11 +72,30 @@ export async function PATCH(req: Request, ctx: RouteCtx) {
     }
     if (body.clientLogoText !== undefined) {
       const t = sanitizeText(body.clientLogoText).trim();
+      if (t.startsWith("data:") || t.includes("://") || t.startsWith("/")) {
+        const imgCheck = validateServerImageSrc(t);
+        if (!imgCheck.valid) {
+          return NextResponse.json(
+            { message: `Client logo: ${imgCheck.error || "Invalid image."}` },
+            { status: 400 }
+          );
+        }
+      }
       $set.clientLogoText = t;
       $set.clientLogoUrl = t;
     }
     if (body.clientSignatureText !== undefined) {
-      $set.clientSignatureText = sanitizeText(body.clientSignatureText).trim();
+      const s = sanitizeText(body.clientSignatureText).trim();
+      if (s.startsWith("data:") || s.includes("://") || s.startsWith("/")) {
+        const imgCheck = validateServerImageSrc(s);
+        if (!imgCheck.valid) {
+          return NextResponse.json(
+            { message: `Client signature: ${imgCheck.error || "Invalid image."}` },
+            { status: 400 }
+          );
+        }
+      }
+      $set.clientSignatureText = s;
     }
     if (body.taxId !== undefined) $set.taxId = sanitizeText(body.taxId).trim();
     if (body.currency !== undefined) $set.currency = sanitizeText(body.currency).trim().toUpperCase();
@@ -117,7 +137,7 @@ export async function DELETE(_req: Request, ctx: RouteCtx) {
     await connectDB();
     const { clientId } = await ctx.params;
 
-    const existingClient = await ClientModel.findById(clientId).select("companyId").lean();
+    const existingClient = await ClientModel.findOne({ _id: clientId, deletedAt: null }).select("companyId").lean();
     if (!existingClient) {
       return NextResponse.json({ message: "Client not found" }, { status: 404 });
     }
@@ -142,7 +162,17 @@ export async function DELETE(_req: Request, ctx: RouteCtx) {
         { status: 400 }
       );
     }
-    const deleted = await ClientModel.findByIdAndDelete(clientId).lean();
+    const deleted = await ClientModel.findByIdAndUpdate(
+      clientId,
+      {
+        $set: {
+          deletedAt: new Date(),
+          deletedBy: session.userId,
+          status: "INACTIVE",
+        },
+      },
+      { returnDocument: "after" }
+    ).lean();
     if (!deleted) {
       return NextResponse.json({ message: "Client not found" }, { status: 404 });
     }
@@ -152,7 +182,7 @@ export async function DELETE(_req: Request, ctx: RouteCtx) {
       action: "deleted_client",
       entityType: "client",
       entityId: String(deleted._id),
-      message: `Deleted client ${deleted.name}`,
+      message: `Soft-deleted client ${deleted.name}`,
     });
 
     return NextResponse.json({ ok: true });

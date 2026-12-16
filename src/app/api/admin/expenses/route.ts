@@ -13,6 +13,7 @@ import {
 } from "@/lib/auth/employee-resource-access";
 import { authorizeResource } from "@/lib/auth/authorization";
 import { sanitizeText } from "@/lib/security/sanitize";
+import { enforceApiRateLimit } from "@/lib/rate-limit/api-rate-limit";
 
 function formatExpenseRow(row: Record<string, unknown>) {
   const proj = row.projectId as unknown;
@@ -57,6 +58,8 @@ export async function GET(req: Request) {
     }
 
     const session = auth.session;
+    const rlRes = enforceApiRateLimit(req, "admin-expenses-get", session.user.id, 60, 60 * 1000);
+    if (rlRes) return rlRes;
     const companyContext = auth.context;
     await connectDB();
 
@@ -178,6 +181,8 @@ export async function POST(req: Request) {
     }
 
     const session = auth.session;
+    const rlRes = enforceApiRateLimit(req, "admin-expenses-get", session.user.id, 60, 60 * 1000);
+    if (rlRes) return rlRes;
     const companyContext = auth.context;
 
     const companyId = resolvedCompanyId || companyContext.activeCompanyId;
