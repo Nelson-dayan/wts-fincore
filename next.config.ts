@@ -41,6 +41,10 @@ const securityHeaders = [
     key: "Cross-Origin-Resource-Policy",
     value: "same-origin",
   },
+  {
+    key: "Cross-Origin-Embedder-Policy",
+    value: "credentialless",
+  },
 ];
 
 const nextConfig: NextConfig = {

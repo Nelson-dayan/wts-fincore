@@ -16,6 +16,13 @@ import { logActivity } from "@/lib/services/activity/log-activity.service";
 
 import { authorizeResource } from "@/lib/auth/authorization";
 import { sanitizeText } from "@/lib/security/sanitize";
+import {
+  SAFE_TEXT_PATTERNS,
+  validateCurrencyField,
+  validateEnumField,
+  validateNumberField,
+  validateSafeString,
+} from "@/lib/security/input-validation";
 
 interface RouteCtx {
   params: Promise<{ projectId: string }>;
@@ -105,14 +112,31 @@ export async function PATCH(req: Request, ctx: RouteCtx) {
     }
 
     const $set: Record<string, unknown> = {
-      name: body.name !== undefined ? sanitizeText(body.name) : undefined,
-      description: body.description !== undefined ? sanitizeText(body.description) : undefined,
-      priority: body.priority,
-      budget: body.budget,
       assignedTo: body.assignedTo,
       assignedMembers: body.assignedMembers,
       fixCurrency: body.fixCurrency,
     };
+
+    if (body.name !== undefined) {
+      const r = validateSafeString(body.name, { label: "Project name", required: true, minLength: 2, maxLength: 150, pattern: SAFE_TEXT_PATTERNS.businessName });
+      if (!r.valid) return NextResponse.json({ message: r.error }, { status: 400 });
+      $set.name = sanitizeText(r.value!);
+    }
+    if (body.description !== undefined) {
+      const r = validateSafeString(body.description, { label: "Description", maxLength: 2000 });
+      if (!r.valid) return NextResponse.json({ message: r.error }, { status: 400 });
+      $set.description = sanitizeText(r.value || "");
+    }
+    if (body.priority !== undefined) {
+      const r = validateEnumField(body.priority, ["low", "medium", "high", "urgent"] as const, { label: "Priority" });
+      if (!r.valid) return NextResponse.json({ message: r.error }, { status: 400 });
+      $set.priority = r.value;
+    }
+    if (body.budget !== undefined) {
+      const r = validateNumberField(body.budget, { label: "Budget", min: 0 });
+      if (!r.valid) return NextResponse.json({ message: r.error }, { status: 400 });
+      $set.budget = r.value;
+    }
 
     if (Array.isArray(body.assignedMembers)) {
       // Keep assignedTo in sync with member userIds
@@ -120,10 +144,26 @@ export async function PATCH(req: Request, ctx: RouteCtx) {
       $set.assignedTo = Array.from(new Set([...(body.assignedTo || []), ...memberUserIds]));
     }
     
-    if (body.currency !== undefined) $set.currency = String(body.currency).trim().toUpperCase();
-    if (body.category !== undefined) $set.category = sanitizeText(body.category);
-    if (body.clientReference !== undefined) $set.clientReference = sanitizeText(body.clientReference);
-    if (body.notes !== undefined) $set.notes = sanitizeText(body.notes);
+    if (body.currency !== undefined) {
+      const r = validateCurrencyField(body.currency, { label: "Currency" });
+      if (!r.valid) return NextResponse.json({ message: r.error }, { status: 400 });
+      if (r.value) $set.currency = r.value;
+    }
+    if (body.category !== undefined) {
+      const r = validateSafeString(body.category, { label: "Category", maxLength: 80 });
+      if (!r.valid) return NextResponse.json({ message: r.error }, { status: 400 });
+      $set.category = sanitizeText(r.value || "");
+    }
+    if (body.clientReference !== undefined) {
+      const r = validateSafeString(body.clientReference, { label: "Client reference", maxLength: 100 });
+      if (!r.valid) return NextResponse.json({ message: r.error }, { status: 400 });
+      $set.clientReference = sanitizeText(r.value || "");
+    }
+    if (body.notes !== undefined) {
+      const r = validateSafeString(body.notes, { label: "Notes", maxLength: 2000 });
+      if (!r.valid) return NextResponse.json({ message: r.error }, { status: 400 });
+      $set.notes = sanitizeText(r.value || "");
+    }
     if (body.startDate !== undefined) $set.startDate = body.startDate ? new Date(body.startDate) : null;
     if (body.targetEndDate !== undefined) $set.targetEndDate = body.targetEndDate ? new Date(body.targetEndDate) : null;
     if (body.actualEndDate !== undefined) $set.actualEndDate = body.actualEndDate ? new Date(body.actualEndDate) : null;

@@ -10,6 +10,7 @@ import {
   setContactRolesForProject,
 } from "@/lib/services/business/project-contact.service";
 import { ProjectContactRole } from "@/types/contact";
+import { validateObjectIdField } from "@/lib/security/input-validation";
 
 export async function GET(
   req: Request,
@@ -69,12 +70,12 @@ export async function POST(
 
     const body = await req.json();
 
-    const contactId = String(body.contactId || "").trim();
-    const roles: ProjectContactRole[] = Array.isArray(body.roles) ? body.roles : [];
-
-    if (!contactId) {
-      return NextResponse.json({ message: "Contact ID is required." }, { status: 400 });
+    const contactIdRes = validateObjectIdField(body.contactId, { label: "Contact ID", required: true });
+    if (!contactIdRes.valid) {
+      return NextResponse.json({ message: contactIdRes.error }, { status: 400 });
     }
+    const contactId = contactIdRes.value!;
+    const roles: ProjectContactRole[] = Array.isArray(body.roles) ? body.roles : [];
 
     const updatedGroup = await setContactRolesForProject({
       projectId,

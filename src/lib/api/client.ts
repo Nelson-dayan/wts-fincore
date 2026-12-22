@@ -12,6 +12,25 @@ function generateClientUUID(): string {
   });
 }
 
+let cachedCsrfToken: string | null = null;
+
+async function getCsrfToken(): Promise<string | null> {
+  if (typeof window === "undefined") return null;
+  if (cachedCsrfToken) return cachedCsrfToken;
+  try {
+    const res = await fetch("/api/auth/csrf", { cache: "no-store" });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { csrfToken?: string };
+    if (data?.csrfToken) {
+      cachedCsrfToken = data.csrfToken;
+      return cachedCsrfToken;
+    }
+  } catch {
+    // Ignore CSRF prefetch errors; same-origin checks remain active
+  }
+  return null;
+}
+
 export async function apiFetch<T>(
   input: RequestInfo | URL,
   init?: RequestInit
@@ -26,6 +45,12 @@ export async function apiFetch<T>(
     const headers = new Headers(updatedInit.headers);
     if (!headers.has("Idempotency-Key")) {
       headers.set("Idempotency-Key", generateClientUUID());
+    }
+    if (!headers.has("X-CSRF-Token")) {
+      const csrf = await getCsrfToken();
+      if (csrf) {
+        headers.set("X-CSRF-Token", csrf);
+      }
     }
     updatedInit.headers = headers;
   }

@@ -5,6 +5,7 @@ import { apiSuccess, apiError } from "@/lib/api/response";
 import { QuotationModel, PurchaseOrderModel, InvoiceModel, ProjectModel } from "@/lib/db/models";
 import { authorizeResource } from "@/lib/auth/authorization";
 import type { ResourceAction } from "@/lib/auth/permissions";
+import { findUnexpectedFields, validateObjectIdField, validateSafeString } from "@/lib/security/input-validation";
 
 const POLICY_PERMISSION_MAP: Record<string, { model: any; permission: ResourceAction; resourceType: string }> = {
   "POL-QTN-001": { model: QuotationModel, permission: "quotations.approve", resourceType: "quotation" },
@@ -24,16 +25,23 @@ export async function POST(req: Request) {
   try {
     await connectDB();
 
-    const { policyId, entityId, triggerEvent, customData } = (await req.json()) as {
-      policyId: string;
-      entityId: string;
-      triggerEvent: string;
-      customData?: any;
-    };
-
-    if (!policyId || !entityId || !triggerEvent) {
-      return apiError("Invalid parameters: policyId, entityId and triggerEvent are required.", 400);
+    const rawBody = (await req.json()) as Record<string, unknown>;
+    const unexpected = findUnexpectedFields(rawBody, ["policyId", "entityId", "triggerEvent", "customData"]);
+    if (unexpected.length > 0) {
+      return apiError(`Unsupported fields: ${unexpected.join(", ")}`, 400);
     }
+
+    const policyRes = validateSafeString(rawBody.policyId, { label: "policyId", required: true, maxLength: 40 });
+    if (!policyRes.valid) return apiError(policyRes.error || "Invalid policyId", 400);
+    const entityRes = validateObjectIdField(rawBody.entityId, { label: "entityId", required: true });
+    if (!entityRes.valid) return apiError(entityRes.error || "Invalid entityId", 400);
+    const triggerRes = validateSafeString(rawBody.triggerEvent, { label: "triggerEvent", required: true, maxLength: 80 });
+    if (!triggerRes.valid) return apiError(triggerRes.error || "Invalid triggerEvent", 400);
+
+    const policyId = policyRes.value!;
+    const entityId = entityRes.value!;
+    const triggerEvent = triggerRes.value!;
+    const customData = rawBody.customData;
 
     const config = POLICY_PERMISSION_MAP[policyId];
     if (!config) {

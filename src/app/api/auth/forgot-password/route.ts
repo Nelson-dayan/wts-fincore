@@ -10,6 +10,7 @@ import {
   FORGOT_PASSWORD_WINDOW_MS,
 } from "@/lib/rate-limit/memory";
 import { sendPasswordResetEmail } from "@/lib/email/send-email";
+import { validateEmailField } from "@/lib/security/input-validation";
 
 /**
  * Standard generic response returned for all valid requests (Finding 1 Remediation).
@@ -34,14 +35,14 @@ export async function POST(req: Request) {
       );
     }
 
-    const email = String(body?.email || "").trim().toLowerCase();
-
-    if (!email || !email.includes("@")) {
+    const emailRes = validateEmailField(body?.email, { label: "Email", required: true });
+    if (!emailRes.valid) {
       return NextResponse.json(
-        { message: "Please provide a valid email address." },
+        { message: emailRes.error || "Please provide a valid email address." },
         { status: 400 }
       );
     }
+    const email = emailRes.value!;
 
     // 1. Enforce Per-IP Rate Limiting (Finding 2 Remediation)
     const ip = getClientIpFromRequest(req);

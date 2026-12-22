@@ -7,6 +7,13 @@ import { sanitizeText } from "@/lib/security/sanitize";
 import { validatePhoneNumber } from "@/lib/security/phone-validation";
 import { validateServerImageSrc } from "@/lib/security/image-upload-validation";
 import { authorizeResource } from "@/lib/auth/authorization";
+import {
+  SAFE_TEXT_PATTERNS,
+  validateCurrencyField,
+  validateEmailField,
+  validateSafeString,
+  validateUrlField,
+} from "@/lib/security/input-validation";
 
 interface RouteCtx {
   params: Promise<{ clientId: string }>;
@@ -53,11 +60,31 @@ export async function PATCH(req: Request, ctx: RouteCtx) {
     };
 
     const $set: Record<string, unknown> = {};
-    if (body.name !== undefined) $set.name = sanitizeText(body.name).trim();
-    if (body.company !== undefined) $set.company = sanitizeText(body.company).trim();
-    if (body.website !== undefined) $set.website = sanitizeText(body.website).trim();
-    if (body.address !== undefined) $set.address = sanitizeText(body.address).trim();
-    if (body.email !== undefined) $set.email = sanitizeText(body.email).trim().toLowerCase();
+    if (body.name !== undefined) {
+      const r = validateSafeString(body.name, { label: "Name", required: true, minLength: 2, maxLength: 100, pattern: SAFE_TEXT_PATTERNS.personName });
+      if (!r.valid) return NextResponse.json({ message: r.error }, { status: 400 });
+      $set.name = sanitizeText(r.value!);
+    }
+    if (body.company !== undefined) {
+      const r = validateSafeString(body.company, { label: "Company", required: true, minLength: 2, maxLength: 150, pattern: SAFE_TEXT_PATTERNS.businessName });
+      if (!r.valid) return NextResponse.json({ message: r.error }, { status: 400 });
+      $set.company = sanitizeText(r.value!);
+    }
+    if (body.website !== undefined) {
+      const r = validateUrlField(body.website, { label: "Website", required: false });
+      if (!r.valid) return NextResponse.json({ message: r.error }, { status: 400 });
+      $set.website = r.value || "";
+    }
+    if (body.address !== undefined) {
+      const r = validateSafeString(body.address, { label: "Address", required: true, minLength: 2, maxLength: 500 });
+      if (!r.valid) return NextResponse.json({ message: r.error }, { status: 400 });
+      $set.address = sanitizeText(r.value!);
+    }
+    if (body.email !== undefined) {
+      const r = validateEmailField(body.email, { label: "Email", required: true });
+      if (!r.valid) return NextResponse.json({ message: r.error }, { status: 400 });
+      $set.email = r.value!;
+    }
     if (body.phone !== undefined) {
       const rawPhone = String(body.phone).trim();
       if (rawPhone !== "") {
@@ -97,16 +124,56 @@ export async function PATCH(req: Request, ctx: RouteCtx) {
       }
       $set.clientSignatureText = s;
     }
-    if (body.taxId !== undefined) $set.taxId = sanitizeText(body.taxId).trim();
-    if (body.currency !== undefined) $set.currency = sanitizeText(body.currency).trim().toUpperCase();
-    if (body.paymentTerms !== undefined) $set.paymentTerms = sanitizeText(body.paymentTerms).trim();
-    if (body.notes !== undefined) $set.notes = sanitizeText(body.notes).trim();
-    if (body.billingAddress !== undefined) $set.billingAddress = sanitizeText(body.billingAddress).trim();
-    if (body.shippingAddress !== undefined) $set.shippingAddress = sanitizeText(body.shippingAddress).trim();
-    if (body.country !== undefined) $set.country = sanitizeText(body.country).trim();
-    if (body.state !== undefined) $set.state = sanitizeText(body.state).trim();
-    if (body.city !== undefined) $set.city = sanitizeText(body.city).trim();
-    if (body.zipCode !== undefined) $set.zipCode = sanitizeText(body.zipCode).trim();
+    if (body.taxId !== undefined) {
+      const r = validateSafeString(body.taxId, { label: "Tax ID", maxLength: 50, pattern: SAFE_TEXT_PATTERNS.taxId });
+      if (!r.valid) return NextResponse.json({ message: r.error }, { status: 400 });
+      $set.taxId = r.value || "";
+    }
+    if (body.currency !== undefined) {
+      const r = validateCurrencyField(body.currency, { label: "Currency", required: false });
+      if (!r.valid) return NextResponse.json({ message: r.error }, { status: 400 });
+      if (r.value) $set.currency = r.value;
+    }
+    if (body.paymentTerms !== undefined) {
+      const r = validateSafeString(body.paymentTerms, { label: "Payment terms", maxLength: 200 });
+      if (!r.valid) return NextResponse.json({ message: r.error }, { status: 400 });
+      $set.paymentTerms = sanitizeText(r.value || "");
+    }
+    if (body.notes !== undefined) {
+      const r = validateSafeString(body.notes, { label: "Notes", maxLength: 2000 });
+      if (!r.valid) return NextResponse.json({ message: r.error }, { status: 400 });
+      $set.notes = sanitizeText(r.value || "");
+    }
+    if (body.billingAddress !== undefined) {
+      const r = validateSafeString(body.billingAddress, { label: "Billing address", maxLength: 500 });
+      if (!r.valid) return NextResponse.json({ message: r.error }, { status: 400 });
+      $set.billingAddress = sanitizeText(r.value || "");
+    }
+    if (body.shippingAddress !== undefined) {
+      const r = validateSafeString(body.shippingAddress, { label: "Shipping address", maxLength: 500 });
+      if (!r.valid) return NextResponse.json({ message: r.error }, { status: 400 });
+      $set.shippingAddress = sanitizeText(r.value || "");
+    }
+    if (body.country !== undefined) {
+      const r = validateSafeString(body.country, { label: "Country", maxLength: 100 });
+      if (!r.valid) return NextResponse.json({ message: r.error }, { status: 400 });
+      $set.country = sanitizeText(r.value || "");
+    }
+    if (body.state !== undefined) {
+      const r = validateSafeString(body.state, { label: "State", maxLength: 100 });
+      if (!r.valid) return NextResponse.json({ message: r.error }, { status: 400 });
+      $set.state = sanitizeText(r.value || "");
+    }
+    if (body.city !== undefined) {
+      const r = validateSafeString(body.city, { label: "City", maxLength: 100 });
+      if (!r.valid) return NextResponse.json({ message: r.error }, { status: 400 });
+      $set.city = sanitizeText(r.value || "");
+    }
+    if (body.zipCode !== undefined) {
+      const r = validateSafeString(body.zipCode, { label: "ZIP code", maxLength: 20 });
+      if (!r.valid) return NextResponse.json({ message: r.error }, { status: 400 });
+      $set.zipCode = sanitizeText(r.value || "");
+    }
 
     const updated = await ClientModel.findByIdAndUpdate(
       clientId,

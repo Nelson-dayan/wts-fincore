@@ -1,6 +1,7 @@
 import { withAuth } from "next-auth/middleware";
 import { NextResponse } from "next/server";
 import { isSameOriginRequest, verifyCsrfTokenFromRequest } from "@/lib/security/csrf";
+import { enforceApiRateLimit } from "@/lib/rate-limit/api-rate-limit";
 
 const STATE_CHANGING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
@@ -27,6 +28,19 @@ export const proxy = withAuth(
     if (proxyAuthHeader) {
       requestHeaders.delete("proxy-authorization");
       modified = true;
+    }
+
+    // NGL-06: Global baseline rate limit across all API routes
+    if (path.startsWith("/api/")) {
+      const isMutation = STATE_CHANGING_METHODS.has(req.method.toUpperCase());
+      const rlRes = enforceApiRateLimit(
+        req,
+        isMutation ? "global-api-mutation" : "global-api-read",
+        token?.sub ? String(token.sub) : null,
+        isMutation ? 90 : 180,
+        60 * 1000
+      );
+      if (rlRes) return rlRes;
     }
 
     // NGL-01 / NGL-08: Enforce same-origin & CSRF checks on state-changing API requests
