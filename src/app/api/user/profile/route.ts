@@ -10,6 +10,14 @@ import { normalizePhoneInput } from "@/lib/register/validate";
 import { validatePhoneNumber } from "@/lib/security/phone-validation";
 import { getUserAccessInfo } from "@/lib/auth/user-company-access";
 import { revokeAllUserSessions } from "@/lib/auth/session-revocation";
+import { enforceApiRateLimit } from "@/lib/rate-limit/api-rate-limit";
+import { validateServerImageSrc } from "@/lib/security/image-upload-validation";
+import {
+  SAFE_TEXT_PATTERNS,
+  findUnexpectedFields,
+  validateObjectIdField,
+  validateSafeString,
+} from "@/lib/security/input-validation";
 
 export async function GET() {
   try {
@@ -67,15 +75,39 @@ export async function GET() {
 export async function PATCH(req: Request) {
   try {
     const session = await requireSession();
+    const rlRes = enforceApiRateLimit(req, "user-profile-patch", session.user.id, 30, 60 * 1000);
+    if (rlRes) return rlRes;
     await connectDB();
 
-    const body = (await req.json()) as {
-      name?: string;
-      phone?: string;
-      signatureUrl?: string;
-      defaultCompanyId?: string | null;
-      currentPassword?: string;
-      newPassword?: string;
+    let rawBody: unknown;
+    try {
+      rawBody = await req.json();
+    } catch {
+      return apiError("Invalid JSON payload", 400);
+    }
+    if (!rawBody || typeof rawBody !== "object" || Array.isArray(rawBody)) {
+      return apiError("Request body must be a JSON object", 400);
+    }
+
+    const unexpected = findUnexpectedFields(rawBody as Record<string, unknown>, [
+      "name",
+      "phone",
+      "signatureUrl",
+      "defaultCompanyId",
+      "currentPassword",
+      "newPassword",
+    ]);
+    if (unexpected.length > 0) {
+      return apiError(`Unsupported fields: ${unexpected.join(", ")}`, 400);
+    }
+
+    const body = rawBody as {
+      name?: unknown;
+      phone?: unknown;
+      signatureUrl?: unknown;
+      defaultCompanyId?: unknown;
+      currentPassword?: unknown;
+      newPassword?: unknown;
     };
 
     const user = await UserModel.findById(session.user.id).select("+password");
@@ -87,13 +119,18 @@ export async function PATCH(req: Request) {
 
     // 1. Name update
     if (body.name !== undefined) {
-      const trimmed = String(body.name).trim();
-      if (!trimmed || trimmed.length < 2) {
-        return apiError("Name must be at least 2 characters long", 400);
+      const nameCheck = validateSafeString(body.name, {
+        label: "Name",
+        required: true,
+        minLength: 2,
+        maxLength: 100,
+        pattern: SAFE_TEXT_PATTERNS.personName,
+        patternMessage: "Name may only contain letters, spaces, dots, apostrophes, and hyphens.",
+      });
+      if (!nameCheck.valid) {
+        return apiError(nameCheck.error || "Invalid name", 400);
       }
-      if (trimmed.length > 100) {
-        return apiError("Name cannot exceed 100 characters", 400);
-      }
+      const trimmed = nameCheck.value!;
       if (user.name !== trimmed) {
         user.name = trimmed;
         changedFields.push("name");
@@ -123,7 +160,16 @@ export async function PATCH(req: Request) {
 
     // 3. Signature update
     if (body.signatureUrl !== undefined) {
-      const sig = String(body.signatureUrl).trim();
+      if (body.signatureUrl !== null && typeof body.signatureUrl !== "string") {
+        return apiError("Signature must be a valid image string", 400);
+      }
+      const sig = typeof body.signatureUrl === "string" ? body.signatureUrl.trim() : "";
+      if (sig !== "") {
+        const sigCheck = validateServerImageSrc(sig);
+        if (!sigCheck.valid) {
+          return apiError(sigCheck.error || "Invalid signature image", 400);
+        }
+      }
       if (user.signatureUrl !== sig) {
         user.signatureUrl = sig;
         changedFields.push("signatureUrl");
@@ -132,18 +178,25 @@ export async function PATCH(req: Request) {
 
     // 4. Default company update
     if (body.defaultCompanyId !== undefined) {
-      if (body.defaultCompanyId && Types.ObjectId.isValid(body.defaultCompanyId)) {
-        const targetCompanyId = new Types.ObjectId(body.defaultCompanyId);
+      const companyIdCheck = validateObjectIdField(body.defaultCompanyId, {
+        label: "Default company",
+        required: false,
+      });
+      if (!companyIdCheck.valid) {
+        return apiError(companyIdCheck.error || "Invalid default company ID", 400);
+      }
+      if (companyIdCheck.value) {
+        const targetCompanyId = new Types.ObjectId(companyIdCheck.value);
         const accessInfo = await getUserAccessInfo(session.user.id, user.role);
         if (
           !accessInfo.isSuperAdmin &&
-          !accessInfo.allowedCompanyIds.includes(body.defaultCompanyId)
+          !accessInfo.allowedCompanyIds.includes(companyIdCheck.value)
         ) {
           return apiError("You do not have access to the selected company", 403);
         }
         user.defaultCompanyId = targetCompanyId;
         changedFields.push("defaultCompanyId");
-      } else if (!body.defaultCompanyId) {
+      } else {
         user.defaultCompanyId = null;
         changedFields.push("defaultCompanyId");
       }
@@ -152,10 +205,10 @@ export async function PATCH(req: Request) {
     // 5. Password update
     let passwordChanged = false;
     if (body.newPassword !== undefined && String(body.newPassword).trim() !== "") {
-      const newPass = String(body.newPassword).trim();
-      if (!body.currentPassword) {
+      if (typeof body.newPassword !== "string" || typeof body.currentPassword !== "string" || !body.currentPassword) {
         return apiError("Please provide your current password to set a new password", 400);
       }
+      const newPass = body.newPassword.trim();
       const valid = await verifyPassword(body.currentPassword, user.password);
       if (!valid) {
         return apiError("Current password is incorrect", 400);

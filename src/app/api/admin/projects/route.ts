@@ -17,6 +17,14 @@ import { decimalToNumber } from "@/lib/services/business/money";
 import { resolveAuthCompanyContext } from "@/lib/auth/company-context";
 import { sanitizeText } from "@/lib/security/sanitize";
 import { enforceApiRateLimit } from "@/lib/rate-limit/api-rate-limit";
+import {
+  SAFE_TEXT_PATTERNS,
+  validateCurrencyField,
+  validateEnumField,
+  validateNumberField,
+  validateObjectIdField,
+  validateSafeString,
+} from "@/lib/security/input-validation";
 
 export async function GET(req: Request) {
   try {
@@ -122,16 +130,47 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const session = await requireRole(["admin"]);
+    const rlRes = enforceApiRateLimit(req, "admin-projects-post", session.user.id, 40, 60 * 1000);
+    if (rlRes) return rlRes;
     await connectDB();
     const body = (await req.json()) as any;
-    const name = sanitizeText(body.name);
-    const clientId = String(body.clientId ?? "").trim();
-    if (!name || !clientId) {
-      return NextResponse.json(
-        { message: "Project name and clientId are required" },
-        { status: 400 }
-      );
-    }
+    const nameRes = validateSafeString(body.name, {
+      label: "Project name",
+      required: true,
+      minLength: 2,
+      maxLength: 150,
+      pattern: SAFE_TEXT_PATTERNS.businessName,
+    });
+    if (!nameRes.valid) return NextResponse.json({ message: nameRes.error }, { status: 400 });
+    const clientIdRes = validateObjectIdField(body.clientId, { label: "Client ID", required: true });
+    if (!clientIdRes.valid) return NextResponse.json({ message: clientIdRes.error }, { status: 400 });
+    const descRes = validateSafeString(body.description, { label: "Description", maxLength: 2000 });
+    if (!descRes.valid) return NextResponse.json({ message: descRes.error }, { status: 400 });
+    const catRes = validateSafeString(body.category, { label: "Category", maxLength: 80 });
+    if (!catRes.valid) return NextResponse.json({ message: catRes.error }, { status: 400 });
+    const refRes = validateSafeString(body.clientReference, { label: "Client reference", maxLength: 100 });
+    if (!refRes.valid) return NextResponse.json({ message: refRes.error }, { status: 400 });
+    const notesRes = validateSafeString(body.notes, { label: "Notes", maxLength: 2000 });
+    if (!notesRes.valid) return NextResponse.json({ message: notesRes.error }, { status: 400 });
+    const currencyRes = validateCurrencyField(body.currency, { label: "Currency", defaultCurrency: "AED" });
+    if (!currencyRes.valid) return NextResponse.json({ message: currencyRes.error }, { status: 400 });
+    const budgetRes = validateNumberField(body.budget, { label: "Budget", required: false, min: 0 });
+    if (!budgetRes.valid) return NextResponse.json({ message: budgetRes.error }, { status: 400 });
+    const statusRes = validateEnumField(
+      body.status,
+      ["active", "completed", "on_hold", "cancelled", "archived"] as const,
+      { label: "Status", defaultValue: "active" }
+    );
+    if (!statusRes.valid) return NextResponse.json({ message: statusRes.error }, { status: 400 });
+    const priorityRes = validateEnumField(
+      body.priority,
+      ["low", "medium", "high", "urgent"] as const,
+      { label: "Priority", defaultValue: "medium" }
+    );
+    if (!priorityRes.valid) return NextResponse.json({ message: priorityRes.error }, { status: 400 });
+
+    const name = sanitizeText(nameRes.value!);
+    const clientId = clientIdRes.value!;
 
     const clientExists = await ClientModel.exists({ _id: clientId });
     if (!clientExists) {
@@ -173,17 +212,17 @@ export async function POST(req: Request) {
     const created = await ProjectModel.create({
       name,
       companyId: effectiveCompanyId,
-      description: body.description !== undefined ? sanitizeText(body.description) : "",
+      description: sanitizeText(descRes.value || ""),
       clientId,
       assignedTo: assignedUserIds,
       assignedMembers,
-      status: body.status ?? "active",
-      priority: body.priority ?? "medium",
-      budget: body.budget,
-      currency: String(body.currency ?? "AED").trim().toUpperCase(),
-      category: body.category !== undefined ? sanitizeText(body.category) : "Fixed Price",
-      clientReference: body.clientReference !== undefined ? sanitizeText(body.clientReference) : "",
-      notes: body.notes !== undefined ? sanitizeText(body.notes) : "",
+      status: statusRes.value!,
+      priority: priorityRes.value!,
+      budget: budgetRes.value,
+      currency: currencyRes.value!,
+      category: sanitizeText(catRes.value || "Fixed Price"),
+      clientReference: sanitizeText(refRes.value || ""),
+      notes: sanitizeText(notesRes.value || ""),
       startDate: body.startDate ? new Date(body.startDate) : undefined,
       targetEndDate: body.targetEndDate ? new Date(body.targetEndDate) : undefined,
       actualEndDate: body.actualEndDate ? new Date(body.actualEndDate) : undefined,

@@ -7,6 +7,18 @@ import { logActivity } from "@/lib/services/activity/log-activity.service";
 import { sanitizeText } from "@/lib/security/sanitize";
 import { validatePhoneNumber } from "@/lib/security/phone-validation";
 import { getUserAccessInfo } from "@/lib/auth/user-company-access";
+import { enforceApiRateLimit } from "@/lib/rate-limit/api-rate-limit";
+import { validateServerImageSrc } from "@/lib/security/image-upload-validation";
+import {
+  SAFE_TEXT_PATTERNS,
+  validateCodeField,
+  validateCurrencyField,
+  validateEmailField,
+  validateEnumField,
+  validateObjectIdField,
+  validateSafeString,
+  validateUrlField,
+} from "@/lib/security/input-validation";
 
 export async function GET() {
   try {
@@ -34,19 +46,63 @@ export async function GET() {
 export async function POST(req: Request) {
   try {
     const session = await requireRole(["admin"]);
+    const rlRes = enforceApiRateLimit(req, "admin-companies-post", session.user.id, 30, 60 * 1000);
+    if (rlRes) return rlRes;
     await connectDB();
 
     const userAccess = await getUserAccessInfo(session.user.id, session.user.role);
-    const body = await req.json();
-
-    const name = sanitizeText(String(body.name || "").trim());
-    let code = String(body.code || "").trim().toUpperCase();
-    const kind = String(body.kind || "operating").toLowerCase();
-    const parentCompanyId = body.parentCompanyId ? String(body.parentCompanyId) : null;
-
-    if (!name) {
-      return NextResponse.json({ error: "Company name is required" }, { status: 400 });
+    let body: Record<string, any>;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
     }
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json({ error: "Request body must be a JSON object" }, { status: 400 });
+    }
+
+    const nameRes = validateSafeString(body.name, {
+      label: "Company name",
+      required: true,
+      minLength: 2,
+      maxLength: 150,
+      pattern: SAFE_TEXT_PATTERNS.businessName,
+      patternMessage: "Company name contains unsupported characters.",
+    });
+    if (!nameRes.valid) {
+      return NextResponse.json({ error: nameRes.error, message: nameRes.error }, { status: 400 });
+    }
+    const name = sanitizeText(nameRes.value!);
+
+    const codeRes = validateCodeField(body.code, {
+      label: "Company code",
+      required: false,
+      minLength: 2,
+      maxLength: 20,
+    });
+    if (!codeRes.valid) {
+      return NextResponse.json({ error: codeRes.error, message: codeRes.error }, { status: 400 });
+    }
+    let code = codeRes.value || "";
+
+    const kindRes = validateEnumField(
+      body.kind,
+      ["holding", "operating", "branch", "division"] as const,
+      { label: "Entity kind", defaultValue: "operating", lowercase: true }
+    );
+    if (!kindRes.valid) {
+      return NextResponse.json({ error: kindRes.error, message: kindRes.error }, { status: 400 });
+    }
+    const kind = kindRes.value!;
+
+    const parentRes = validateObjectIdField(body.parentCompanyId, {
+      label: "Parent company ID",
+      required: false,
+    });
+    if (!parentRes.valid) {
+      return NextResponse.json({ error: parentRes.error, message: parentRes.error }, { status: 400 });
+    }
+    const parentCompanyId = parentRes.value ?? null;
 
     if (!userAccess.isSuperAdmin) {
       if (body.isPrimary === true) {
@@ -87,35 +143,123 @@ export async function POST(req: Request) {
       validatedPhone = phoneRes.normalized || "";
     }
 
+    const addressRes = validateSafeString(body.address, { label: "Address", maxLength: 500 });
+    if (!addressRes.valid) {
+      return NextResponse.json({ error: addressRes.error, message: addressRes.error }, { status: 400 });
+    }
+    const contactNameRes = validateSafeString(body.contactName, {
+      label: "Contact name",
+      maxLength: 100,
+      pattern: SAFE_TEXT_PATTERNS.personName,
+      patternMessage: "Contact name may only contain letters, spaces, dots, apostrophes, and hyphens.",
+    });
+    if (!contactNameRes.valid) {
+      return NextResponse.json({ error: contactNameRes.error, message: contactNameRes.error }, { status: 400 });
+    }
+    const emailRes = validateEmailField(body.email, { label: "Company email", required: false });
+    if (!emailRes.valid) {
+      return NextResponse.json({ error: emailRes.error, message: emailRes.error }, { status: 400 });
+    }
+    const websiteRes = validateUrlField(body.website, { label: "Website", required: false });
+    if (!websiteRes.valid) {
+      return NextResponse.json({ error: websiteRes.error, message: websiteRes.error }, { status: 400 });
+    }
+    const taxIdRes = validateSafeString(body.taxId, {
+      label: "Tax ID",
+      maxLength: 50,
+      pattern: SAFE_TEXT_PATTERNS.taxId,
+      patternMessage: "Tax ID may only contain letters, numbers, spaces, hyphens, and slashes.",
+    });
+    if (!taxIdRes.valid) {
+      return NextResponse.json({ error: taxIdRes.error, message: taxIdRes.error }, { status: 400 });
+    }
+    const currencyRes = validateCurrencyField(body.baseCurrency, {
+      label: "Base currency",
+      defaultCurrency: "AED",
+    });
+    if (!currencyRes.valid) {
+      return NextResponse.json({ error: currencyRes.error, message: currencyRes.error }, { status: 400 });
+    }
+    const footerRes = validateSafeString(body.branding?.invoiceFooter, {
+      label: "Invoice footer",
+      maxLength: 1000,
+    });
+    if (!footerRes.valid) {
+      return NextResponse.json({ error: footerRes.error, message: footerRes.error }, { status: 400 });
+    }
+    const bankRes = validateSafeString(body.branding?.bankDetailsText, {
+      label: "Bank details",
+      maxLength: 1000,
+    });
+    if (!bankRes.valid) {
+      return NextResponse.json({ error: bankRes.error, message: bankRes.error }, { status: 400 });
+    }
+    const logoUrl = String(body.branding?.logoUrl || body.logoText || "").trim();
+    const signatureUrl = String(body.branding?.signatureUrl || body.signatureText || "").trim();
+    const companySealUrl = String(body.branding?.companySealUrl || "").trim();
+    for (const [label, img] of [
+      ["Company logo", logoUrl],
+      ["Authorized signature", signatureUrl],
+      ["Company seal", companySealUrl],
+    ] as const) {
+      if (img) {
+        const imgCheck = validateServerImageSrc(img);
+        if (!imgCheck.valid) {
+          return NextResponse.json({ error: `${label}: ${imgCheck.error}`, message: `${label}: ${imgCheck.error}` }, { status: 400 });
+        }
+      }
+    }
+
+    const invoicePrefixRes = validateCodeField(body.branding?.invoicePrefix || `${code}-INV`, {
+      label: "Invoice prefix",
+      maxLength: 20,
+    });
+    const quotationPrefixRes = validateCodeField(body.branding?.quotationPrefix || `${code}-QT`, {
+      label: "Quotation prefix",
+      maxLength: 20,
+    });
+    const poPrefixRes = validateCodeField(body.branding?.poPrefix || `${code}-PO`, {
+      label: "PO prefix",
+      maxLength: 20,
+    });
+    for (const prefixCheck of [invoicePrefixRes, quotationPrefixRes, poPrefixRes]) {
+      if (!prefixCheck.valid) {
+        return NextResponse.json({ error: prefixCheck.error, message: prefixCheck.error }, { status: 400 });
+      }
+    }
+
     const company = await CompanyModel.create({
       name,
       code,
-      kind: ["holding", "operating", "branch", "division"].includes(kind) ? kind : "operating",
-      parentCompanyId: parentCompanyId || null,
-      address: sanitizeText(String(body.address || "")),
-      contactName: sanitizeText(String(body.contactName || "")),
-      email: String(body.email || "").toLowerCase(),
+      kind,
+      parentCompanyId,
+      address: sanitizeText(addressRes.value || ""),
+      contactName: sanitizeText(contactNameRes.value || ""),
+      email: emailRes.value || "",
       phone: validatedPhone,
-      website: String(body.website || ""),
-      taxId: String(body.taxId || ""),
-      baseCurrency: String(body.baseCurrency || "AED").toUpperCase(),
+      website: websiteRes.value || "",
+      taxId: taxIdRes.value || "",
+      baseCurrency: currencyRes.value!,
       supportedCurrencies: Array.isArray(body.supportedCurrencies)
         ? body.supportedCurrencies
-        : [body.baseCurrency || "AED"],
+            .map((c: unknown) => validateCurrencyField(c, { required: true }))
+            .filter((r): r is { valid: true; value: string } => r.valid && Boolean(r.value))
+            .map((r) => r.value)
+        : [currencyRes.value!],
       branding: {
-        logoUrl: String(body.branding?.logoUrl || body.logoText || ""),
-        logoText: String(body.branding?.logoText || body.logoText || ""),
-        signatureUrl: String(body.branding?.signatureUrl || body.signatureText || ""),
-        signatureText: String(body.branding?.signatureText || body.signatureText || ""),
-        companySealUrl: String(body.branding?.companySealUrl || ""),
-        invoicePrefix: String(body.branding?.invoicePrefix || `${code}-INV`),
-        quotationPrefix: String(body.branding?.quotationPrefix || `${code}-QT`),
-        poPrefix: String(body.branding?.poPrefix || `${code}-PO`),
-        invoiceFooter: sanitizeText(String(body.branding?.invoiceFooter || "")),
-        bankDetailsText: sanitizeText(String(body.branding?.bankDetailsText || "")),
+        logoUrl,
+        logoText: logoUrl,
+        signatureUrl,
+        signatureText: signatureUrl,
+        companySealUrl,
+        invoicePrefix: invoicePrefixRes.value!,
+        quotationPrefix: quotationPrefixRes.value!,
+        poPrefix: poPrefixRes.value!,
+        invoiceFooter: sanitizeText(footerRes.value || ""),
+        bankDetailsText: sanitizeText(bankRes.value || ""),
       },
-      logoText: String(body.logoText || body.branding?.logoText || ""),
-      signatureText: String(body.signatureText || body.branding?.signatureText || ""),
+      logoText: logoUrl,
+      signatureText: signatureUrl,
       isActive: true,
       isPrimary: body.isPrimary === true,
     });

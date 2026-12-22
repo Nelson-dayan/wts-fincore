@@ -31,6 +31,7 @@ import { Badge } from "@/components/ui/badge";
 import { UploadCard } from "@/components/ui/upload-card";
 import { SaveSuccessToast } from "@/components/ui/save-success-toast";
 import { apiFetch } from "@/lib/api/client";
+import { SAFE_TEXT_PATTERNS, validateSafeString } from "@/lib/security/input-validation";
 import { isImageSrc } from "@/lib/utils/is-image-src";
 import { cn } from "@/lib/utils/cn";
 import { format } from "date-fns";
@@ -141,7 +142,18 @@ export function UserProfileClient({ portal }: { portal: "admin" | "employee" }) 
   // Save personal details
   async function handleSaveInfo(e: React.FormEvent) {
     e.preventDefault();
-    if (!name.trim()) return;
+    const nameCheck = validateSafeString(name, {
+      label: "Name",
+      required: true,
+      minLength: 2,
+      maxLength: 100,
+      pattern: SAFE_TEXT_PATTERNS.personName,
+      patternMessage: "Name may only contain letters, spaces, dots, apostrophes, and hyphens.",
+    });
+    if (!nameCheck.valid) {
+      setError(nameCheck.error || "Invalid name.");
+      return;
+    }
     if (phone.trim() !== "") {
       const phoneRegex = /^\+?[0-9\s\-\(\)\.]{7,25}$/;
       const digitsOnly = phone.replace(/\D/g, "");

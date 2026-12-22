@@ -4,6 +4,9 @@ import { recordTransfer, approveTransfer, rejectTransfer } from "@/lib/services/
 import { authErrorResponse } from "@/lib/api/route-auth";
 import { AccountModel, TransferModel } from "@/lib/db/models";
 import { authorizeResource } from "@/lib/auth/authorization";
+import { sanitizeText } from "@/lib/security/sanitize";
+import { enforceApiRateLimit } from "@/lib/rate-limit/api-rate-limit";
+import { validateObjectIdField, validateSafeString } from "@/lib/security/input-validation";
 
 export async function POST(req: Request) {
   try {
@@ -21,6 +24,18 @@ export async function POST(req: Request) {
     if (String(body.fromAccountId) === String(body.toAccountId)) {
       return NextResponse.json({ message: "Source and destination accounts must be different" }, { status: 400 });
     }
+
+    const fromIdCheck = validateObjectIdField(body.fromAccountId, { label: "Source account ID", required: true });
+    if (!fromIdCheck.valid) return NextResponse.json({ message: fromIdCheck.error }, { status: 400 });
+    const toIdCheck = validateObjectIdField(body.toAccountId, { label: "Destination account ID", required: true });
+    if (!toIdCheck.valid) return NextResponse.json({ message: toIdCheck.error }, { status: 400 });
+
+    const refCheck = validateSafeString(body.reference, { label: "Reference", maxLength: 100 });
+    if (!refCheck.valid) return NextResponse.json({ message: refCheck.error }, { status: 400 });
+    const noteCheck = validateSafeString(body.note, { label: "Note", maxLength: 500 });
+    if (!noteCheck.valid) return NextResponse.json({ message: noteCheck.error }, { status: 400 });
+    const overrideCheck = validateSafeString(body.overrideReason, { label: "Override reason", maxLength: 500 });
+    if (!overrideCheck.valid) return NextResponse.json({ message: overrideCheck.error }, { status: 400 });
 
     const fromAccount = await AccountModel.findById(body.fromAccountId).select("_id companyId name isActive").lean();
     if (!fromAccount) {
@@ -48,6 +63,8 @@ export async function POST(req: Request) {
     }
 
     const session = authFrom.session;
+    const rlRes = enforceApiRateLimit(req, "admin-transfers-post", session.user.id, 30, 60 * 1000);
+    if (rlRes) return rlRes;
 
     const fromAmount = Number(body.fromAmount);
     const toAmount = Number(body.toAmount);
@@ -91,16 +108,16 @@ export async function POST(req: Request) {
     }
 
     const payload = {
-      fromAccountId: body.fromAccountId,
-      toAccountId: body.toAccountId,
+      fromAccountId: fromIdCheck.value!,
+      toAccountId: toIdCheck.value!,
       fromAmount,
       toAmount,
       exchangeRate,
       fees,
-      reference: body.reference || "",
-      note: body.note || "",
+      reference: sanitizeText(refCheck.value || ""),
+      note: sanitizeText(noteCheck.value || ""),
       rateSource: body.rateSource,
-      overrideReason: body.overrideReason || "",
+      overrideReason: sanitizeText(overrideCheck.value || ""),
       createdBy: session.user.id,
     };
 
@@ -149,6 +166,10 @@ export async function PATCH(req: Request) {
     if (!transferId || !action) {
       return NextResponse.json({ message: "transferId and action are required" }, { status: 400 });
     }
+    const idCheck = validateObjectIdField(transferId, { label: "Transfer ID", required: true });
+    if (!idCheck.valid) return NextResponse.json({ message: idCheck.error }, { status: 400 });
+    const reasonCheck = validateSafeString(reason, { label: "Rejection reason", maxLength: 500 });
+    if (!reasonCheck.valid) return NextResponse.json({ message: reasonCheck.error }, { status: 400 });
 
     const transfer = await TransferModel.findById(transferId).select("fromAccountId toAccountId").lean();
     if (!transfer) {
@@ -174,9 +195,9 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ success: true, item: result }, { status: 200 });
     } else if (action === "reject") {
       const result = await rejectTransfer({
-        transferId,
+        transferId: idCheck.value!,
         rejecterId: session.user.id,
-        reason,
+        reason: sanitizeText(reasonCheck.value || ""),
       });
       return NextResponse.json({ success: true, item: result }, { status: 200 });
     } else {

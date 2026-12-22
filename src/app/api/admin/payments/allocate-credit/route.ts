@@ -7,31 +7,24 @@ import { allocate } from "@/lib/services/finance/allocation.engine";
 import { decimalToNumber } from "@/lib/services/business/money";
 import { convertToBase } from "@/lib/services/finance/exchange.engine";
 import { authorizeResource } from "@/lib/auth/authorization";
+import { enforceApiRateLimit } from "@/lib/rate-limit/api-rate-limit";
+import { validateNumberField, validateObjectIdField } from "@/lib/security/input-validation";
 
 export async function POST(req: Request) {
   try {
     await connectDB();
 
     const body = await req.json();
-    const paymentId = String(body?.paymentId || "").trim();
-    const invoiceId = String(body?.invoiceId || "").trim();
-    const rawAmount = Number(body?.amount);
+    const paymentIdRes = validateObjectIdField(body?.paymentId, { label: "Payment ID", required: true });
+    if (!paymentIdRes.valid) return NextResponse.json({ message: paymentIdRes.error }, { status: 400 });
+    const invoiceIdRes = validateObjectIdField(body?.invoiceId, { label: "Invoice ID", required: true });
+    if (!invoiceIdRes.valid) return NextResponse.json({ message: invoiceIdRes.error }, { status: 400 });
+    const amountRes = validateNumberField(body?.amount, { label: "Amount", required: true, min: 0.01 });
+    if (!amountRes.valid) return NextResponse.json({ message: amountRes.error }, { status: 400 });
 
-    if (
-      !paymentId ||
-      !invoiceId ||
-      typeof rawAmount !== "number" ||
-      isNaN(rawAmount) ||
-      !isFinite(rawAmount) ||
-      rawAmount <= 0
-    ) {
-      return NextResponse.json(
-        { message: "Invalid parameters: paymentId, invoiceId, and a positive finite amount are required." },
-        { status: 400 }
-      );
-    }
-
-    const amount = rawAmount;
+    const paymentId = paymentIdRes.value!;
+    const invoiceId = invoiceIdRes.value!;
+    const amount = amountRes.value!;
 
     // 1. Fetch Payment & Invoice
     const payment = await PaymentModel.findOne({ _id: paymentId, isDeleted: { $ne: true } });
@@ -61,6 +54,8 @@ export async function POST(req: Request) {
     }
 
     const session = auth.session;
+    const rlRes = enforceApiRateLimit(req, "admin-allocate-credit", session.user.id, 40, 60 * 1000);
+    if (rlRes) return rlRes;
 
     // 2. Verify that this client matches
     if (String(payment.clientId) !== String(invoice.clientSnapshot?.id || (invoice as any).clientId)) {

@@ -9,6 +9,16 @@ import { CompanyHierarchyService } from "@/lib/services/business/company-hierarc
 import { sanitizeText } from "@/lib/security/sanitize";
 import { validatePhoneNumber } from "@/lib/security/phone-validation";
 import { validateServerImageSrc } from "@/lib/security/image-upload-validation";
+import { enforceApiRateLimit } from "@/lib/rate-limit/api-rate-limit";
+import {
+  SAFE_TEXT_PATTERNS,
+  validateCodeField,
+  validateCurrencyField,
+  validateEmailField,
+  validateEnumField,
+  validateSafeString,
+  validateUrlField,
+} from "@/lib/security/input-validation";
 
 import { resolveAuthCompanyContext } from "@/lib/auth/company-context";
 
@@ -39,8 +49,18 @@ export async function GET(req: Request) {
 export async function PATCH(req: Request) {
   try {
     const session = await requireRole(["admin"]);
+    const rlRes = enforceApiRateLimit(req, "admin-company-patch", session.user.id, 30, 60 * 1000);
+    if (rlRes) return rlRes;
     await connectDB();
-    const body = await req.json();
+    let body: Record<string, any>;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ message: "Invalid JSON payload" }, { status: 400 });
+    }
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json({ message: "Request body must be a JSON object" }, { status: 400 });
+    }
     const url = new URL(req.url);
 
     const targetCompanyId = body._id || body.companyId || req.headers.get("x-company-id") || url.searchParams.get("companyId");
@@ -59,12 +79,50 @@ export async function PATCH(req: Request) {
 
     const updates: Record<string, any> = {};
 
-    if (body.name !== undefined) updates.name = sanitizeText(String(body.name).trim());
-    if (body.code !== undefined) updates.code = String(body.code).trim().toUpperCase();
-    if (body.kind !== undefined) updates.kind = body.kind;
-    if (body.address !== undefined) updates.address = sanitizeText(String(body.address));
-    if (body.contactName !== undefined) updates.contactName = sanitizeText(String(body.contactName));
-    if (body.email !== undefined) updates.email = String(body.email).toLowerCase();
+    if (body.name !== undefined) {
+      const r = validateSafeString(body.name, {
+        label: "Company name",
+        required: true,
+        minLength: 2,
+        maxLength: 150,
+        pattern: SAFE_TEXT_PATTERNS.businessName,
+      });
+      if (!r.valid) return NextResponse.json({ message: r.error }, { status: 400 });
+      updates.name = sanitizeText(r.value!);
+    }
+    if (body.code !== undefined) {
+      const r = validateCodeField(body.code, { label: "Company code", required: true, minLength: 2, maxLength: 20 });
+      if (!r.valid) return NextResponse.json({ message: r.error }, { status: 400 });
+      updates.code = r.value!;
+    }
+    if (body.kind !== undefined) {
+      const r = validateEnumField(body.kind, ["holding", "operating", "branch", "division"] as const, {
+        label: "Entity kind",
+        required: true,
+        lowercase: true,
+      });
+      if (!r.valid) return NextResponse.json({ message: r.error }, { status: 400 });
+      updates.kind = r.value!;
+    }
+    if (body.address !== undefined) {
+      const r = validateSafeString(body.address, { label: "Address", maxLength: 500 });
+      if (!r.valid) return NextResponse.json({ message: r.error }, { status: 400 });
+      updates.address = sanitizeText(r.value || "");
+    }
+    if (body.contactName !== undefined) {
+      const r = validateSafeString(body.contactName, {
+        label: "Contact name",
+        maxLength: 100,
+        pattern: SAFE_TEXT_PATTERNS.personName,
+      });
+      if (!r.valid) return NextResponse.json({ message: r.error }, { status: 400 });
+      updates.contactName = sanitizeText(r.value || "");
+    }
+    if (body.email !== undefined) {
+      const r = validateEmailField(body.email, { label: "Company email", required: false });
+      if (!r.valid) return NextResponse.json({ message: r.error }, { status: 400 });
+      updates.email = r.value || "";
+    }
     if (body.phone !== undefined) {
       if (body.phone !== null && String(body.phone).trim() !== "") {
         const phoneRes = validatePhoneNumber(body.phone, { required: false });
@@ -76,13 +134,49 @@ export async function PATCH(req: Request) {
         updates.phone = "";
       }
     }
-    if (body.website !== undefined) updates.website = String(body.website);
-    if (body.taxId !== undefined) updates.taxId = String(body.taxId);
-    if (body.baseCurrency !== undefined) updates.baseCurrency = String(body.baseCurrency);
+    if (body.website !== undefined) {
+      const r = validateUrlField(body.website, { label: "Website", required: false });
+      if (!r.valid) return NextResponse.json({ message: r.error }, { status: 400 });
+      updates.website = r.value || "";
+    }
+    if (body.taxId !== undefined) {
+      const r = validateSafeString(body.taxId, {
+        label: "Tax ID",
+        maxLength: 50,
+        pattern: SAFE_TEXT_PATTERNS.taxId,
+      });
+      if (!r.valid) return NextResponse.json({ message: r.error }, { status: 400 });
+      updates.taxId = r.value || "";
+    }
+    if (body.baseCurrency !== undefined) {
+      const r = validateCurrencyField(body.baseCurrency, { label: "Base currency", required: true });
+      if (!r.valid) return NextResponse.json({ message: r.error }, { status: 400 });
+      updates.baseCurrency = r.value!;
+    }
     if (body.isPrimary !== undefined) updates.isPrimary = Boolean(body.isPrimary);
 
     const currentBranding = current?.branding || {};
     const bodyBranding = body.branding || {};
+
+    for (const [val, label] of [
+      [bodyBranding.invoiceFooter ?? body.invoiceFooter, "Invoice footer"],
+      [bodyBranding.bankDetailsText ?? body.bankDetailsText, "Bank details"],
+    ] as const) {
+      if (val !== undefined) {
+        const r = validateSafeString(val, { label, maxLength: 1000 });
+        if (!r.valid) return NextResponse.json({ message: r.error }, { status: 400 });
+      }
+    }
+    for (const [val, label] of [
+      [bodyBranding.invoicePrefix ?? body.invoicePrefix, "Invoice prefix"],
+      [bodyBranding.quotationPrefix ?? body.quotationPrefix, "Quotation prefix"],
+      [bodyBranding.poPrefix ?? body.poPrefix, "PO prefix"],
+    ] as const) {
+      if (val !== undefined) {
+        const r = validateCodeField(val, { label, maxLength: 20 });
+        if (!r.valid) return NextResponse.json({ message: r.error }, { status: 400 });
+      }
+    }
 
     // Resolve Logo Image
     const rawLogoCandidates = [

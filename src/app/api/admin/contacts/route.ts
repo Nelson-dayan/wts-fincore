@@ -6,6 +6,14 @@ import { createContact, listContacts } from "@/lib/services/business/contact.ser
 import { sanitizeText } from "@/lib/security/sanitize";
 import { validatePhoneNumber } from "@/lib/security/phone-validation";
 import { resolveAuthCompanyContext } from "@/lib/auth/company-context";
+import { enforceApiRateLimit } from "@/lib/rate-limit/api-rate-limit";
+import {
+  SAFE_TEXT_PATTERNS,
+  validateEmailField,
+  validateEnumField,
+  validateObjectIdField,
+  validateSafeString,
+} from "@/lib/security/input-validation";
 
 export async function GET(req: Request) {
   try {
@@ -34,14 +42,44 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const session = await requireRole(["admin", "employee"]);
+    const rlRes = enforceApiRateLimit(req, "admin-contacts-post", session.user.id, 40, 60 * 1000);
+    if (rlRes) return rlRes;
     const body = await req.json();
 
-    const firstName = sanitizeText(body.firstName);
-    const lastName = sanitizeText(body.lastName);
+    const firstRes = validateSafeString(body.firstName, {
+      label: "First name",
+      required: true,
+      minLength: 1,
+      maxLength: 80,
+      pattern: SAFE_TEXT_PATTERNS.personName,
+    });
+    if (!firstRes.valid) return NextResponse.json({ message: firstRes.error }, { status: 400 });
+    const lastRes = validateSafeString(body.lastName, {
+      label: "Last name",
+      required: true,
+      minLength: 1,
+      maxLength: 80,
+      pattern: SAFE_TEXT_PATTERNS.personName,
+    });
+    if (!lastRes.valid) return NextResponse.json({ message: lastRes.error }, { status: 400 });
+    const emailRes = validateEmailField(body.email, { label: "Email", required: false });
+    if (!emailRes.valid) return NextResponse.json({ message: emailRes.error }, { status: 400 });
+    const jobRes = validateSafeString(body.jobTitle, { label: "Job title", maxLength: 100 });
+    if (!jobRes.valid) return NextResponse.json({ message: jobRes.error }, { status: 400 });
+    const deptRes = validateSafeString(body.department, { label: "Department", maxLength: 100 });
+    if (!deptRes.valid) return NextResponse.json({ message: deptRes.error }, { status: 400 });
+    const notesRes = validateSafeString(body.notes, { label: "Notes", maxLength: 1000 });
+    if (!notesRes.valid) return NextResponse.json({ message: notesRes.error }, { status: 400 });
+    const clientIdRes = validateObjectIdField(body.clientId, { label: "Client ID", required: false });
+    if (!clientIdRes.valid) return NextResponse.json({ message: clientIdRes.error }, { status: 400 });
+    const statusRes = validateEnumField(body.status, ["ACTIVE", "INACTIVE"] as const, {
+      label: "Status",
+      defaultValue: "ACTIVE",
+    });
+    if (!statusRes.valid) return NextResponse.json({ message: statusRes.error }, { status: 400 });
 
-    if (!firstName || !lastName) {
-      return NextResponse.json({ message: "First name and last name are required." }, { status: 400 });
-    }
+    const firstName = sanitizeText(firstRes.value!);
+    const lastName = sanitizeText(lastRes.value!);
 
     if (body.phone !== undefined && body.phone !== null && String(body.phone).trim() !== "") {
       const phoneRes = validatePhoneNumber(body.phone, { required: false });
@@ -67,16 +105,16 @@ export async function POST(req: Request) {
 
     const contact = await createContact({
       companyId: effectiveCompanyId,
-      clientId: body.clientId ? String(body.clientId) : null,
+      clientId: clientIdRes.value ?? null,
       firstName,
       lastName,
-      email: body.email ? String(body.email).trim() : "",
+      email: emailRes.value || "",
       phone: body.phone ? String(body.phone).trim() : "",
       alternatePhone: body.alternatePhone ? String(body.alternatePhone).trim() : "",
-      jobTitle: body.jobTitle ? String(body.jobTitle).trim() : "",
-      department: body.department ? String(body.department).trim() : "",
-      notes: body.notes ? String(body.notes).trim() : "",
-      status: body.status === "INACTIVE" ? "INACTIVE" : "ACTIVE",
+      jobTitle: sanitizeText(jobRes.value || ""),
+      department: sanitizeText(deptRes.value || ""),
+      notes: sanitizeText(notesRes.value || ""),
+      status: statusRes.value!,
       createdBy: session.user.id,
     });
 

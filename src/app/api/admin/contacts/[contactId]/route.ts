@@ -5,6 +5,15 @@ import { authorizeResource } from "@/lib/auth/authorization";
 import { authErrorResponse } from "@/lib/api/route-auth";
 import { deleteContact, getContactById, updateContact } from "@/lib/services/business/contact.service";
 import { validatePhoneNumber } from "@/lib/security/phone-validation";
+import { sanitizeText } from "@/lib/security/sanitize";
+import { enforceApiRateLimit } from "@/lib/rate-limit/api-rate-limit";
+import {
+  SAFE_TEXT_PATTERNS,
+  validateEmailField,
+  validateEnumField,
+  validateObjectIdField,
+  validateSafeString,
+} from "@/lib/security/input-validation";
 
 export async function GET(
   req: Request,
@@ -58,33 +67,122 @@ export async function PUT(
       return authErrorResponse({ message: auth.reason, code: auth.code }, "Access denied");
     }
 
-    const body = await req.json();
+    const rlRes = enforceApiRateLimit(req, "admin-contacts-put", auth.session.user.id, 40, 60 * 1000);
+    if (rlRes) return rlRes;
 
-    if (body.phone !== undefined && body.phone !== null && String(body.phone).trim() !== "") {
-      const phoneRes = validatePhoneNumber(body.phone, { required: false });
-      if (!phoneRes.valid) {
-        return NextResponse.json({ message: phoneRes.error || "Invalid phone number." }, { status: 400 });
+    let body: Record<string, unknown>;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ message: "Invalid JSON payload" }, { status: 400 });
+    }
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json({ message: "Request body must be a JSON object" }, { status: 400 });
+    }
+
+    let clientId: string | null | undefined = undefined;
+    if (body.clientId !== undefined) {
+      const r = validateObjectIdField(body.clientId, { label: "Client ID", required: false });
+      if (!r.valid) return NextResponse.json({ message: r.error }, { status: 400 });
+      clientId = r.value ?? null;
+    }
+
+    let firstName: string | undefined = undefined;
+    if (body.firstName !== undefined) {
+      const r = validateSafeString(body.firstName, {
+        label: "First name",
+        required: true,
+        minLength: 1,
+        maxLength: 80,
+        pattern: SAFE_TEXT_PATTERNS.personName,
+      });
+      if (!r.valid) return NextResponse.json({ message: r.error }, { status: 400 });
+      firstName = sanitizeText(r.value!);
+    }
+
+    let lastName: string | undefined = undefined;
+    if (body.lastName !== undefined) {
+      const r = validateSafeString(body.lastName, {
+        label: "Last name",
+        maxLength: 80,
+        pattern: SAFE_TEXT_PATTERNS.personName,
+      });
+      if (!r.valid) return NextResponse.json({ message: r.error }, { status: 400 });
+      lastName = sanitizeText(r.value || "");
+    }
+
+    let email: string | undefined = undefined;
+    if (body.email !== undefined) {
+      const r = validateEmailField(body.email, { label: "Email", required: false });
+      if (!r.valid) return NextResponse.json({ message: r.error }, { status: 400 });
+      email = r.value || "";
+    }
+
+    let jobTitle: string | undefined = undefined;
+    if (body.jobTitle !== undefined) {
+      const r = validateSafeString(body.jobTitle, { label: "Job title", maxLength: 100 });
+      if (!r.valid) return NextResponse.json({ message: r.error }, { status: 400 });
+      jobTitle = sanitizeText(r.value || "");
+    }
+
+    let department: string | undefined = undefined;
+    if (body.department !== undefined) {
+      const r = validateSafeString(body.department, { label: "Department", maxLength: 100 });
+      if (!r.valid) return NextResponse.json({ message: r.error }, { status: 400 });
+      department = sanitizeText(r.value || "");
+    }
+
+    let notes: string | undefined = undefined;
+    if (body.notes !== undefined) {
+      const r = validateSafeString(body.notes, { label: "Notes", maxLength: 1000 });
+      if (!r.valid) return NextResponse.json({ message: r.error }, { status: 400 });
+      notes = sanitizeText(r.value || "");
+    }
+
+    let status: "ACTIVE" | "INACTIVE" | undefined = undefined;
+    if (body.status !== undefined) {
+      const r = validateEnumField(body.status, ["ACTIVE", "INACTIVE"] as const, { label: "Status" });
+      if (!r.valid) return NextResponse.json({ message: r.error }, { status: 400 });
+      status = r.value;
+    }
+
+    let phone: string | undefined = undefined;
+    if (body.phone !== undefined) {
+      if (body.phone !== null && String(body.phone).trim() !== "") {
+        const phoneRes = validatePhoneNumber(body.phone, { required: false });
+        if (!phoneRes.valid) {
+          return NextResponse.json({ message: phoneRes.error || "Invalid phone number." }, { status: 400 });
+        }
+        phone = phoneRes.normalized || "";
+      } else {
+        phone = "";
       }
     }
 
-    if (body.alternatePhone !== undefined && body.alternatePhone !== null && String(body.alternatePhone).trim() !== "") {
-      const altRes = validatePhoneNumber(body.alternatePhone, { required: false });
-      if (!altRes.valid) {
-        return NextResponse.json({ message: altRes.error || "Invalid alternate phone number." }, { status: 400 });
+    let alternatePhone: string | undefined = undefined;
+    if (body.alternatePhone !== undefined) {
+      if (body.alternatePhone !== null && String(body.alternatePhone).trim() !== "") {
+        const altRes = validatePhoneNumber(body.alternatePhone, { required: false });
+        if (!altRes.valid) {
+          return NextResponse.json({ message: altRes.error || "Invalid alternate phone number." }, { status: 400 });
+        }
+        alternatePhone = altRes.normalized || "";
+      } else {
+        alternatePhone = "";
       }
     }
 
     const updated = await updateContact(contactId, {
-      clientId: body.clientId !== undefined ? (body.clientId ? String(body.clientId) : null) : undefined,
-      firstName: body.firstName !== undefined ? String(body.firstName).trim() : undefined,
-      lastName: body.lastName !== undefined ? String(body.lastName).trim() : undefined,
-      email: body.email !== undefined ? String(body.email).trim() : undefined,
-      phone: body.phone !== undefined ? String(body.phone).trim() : undefined,
-      alternatePhone: body.alternatePhone !== undefined ? String(body.alternatePhone).trim() : undefined,
-      jobTitle: body.jobTitle !== undefined ? String(body.jobTitle).trim() : undefined,
-      department: body.department !== undefined ? String(body.department).trim() : undefined,
-      notes: body.notes !== undefined ? String(body.notes).trim() : undefined,
-      status: body.status !== undefined ? (body.status === "INACTIVE" ? "INACTIVE" : "ACTIVE") : undefined,
+      clientId,
+      firstName,
+      lastName,
+      email,
+      phone,
+      alternatePhone,
+      jobTitle,
+      department,
+      notes,
+      status,
     });
 
     if (!updated) {

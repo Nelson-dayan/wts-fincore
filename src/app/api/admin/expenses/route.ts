@@ -14,6 +14,7 @@ import {
 import { authorizeResource } from "@/lib/auth/authorization";
 import { sanitizeText } from "@/lib/security/sanitize";
 import { enforceApiRateLimit } from "@/lib/rate-limit/api-rate-limit";
+import { validateNumberField, validateObjectIdField, validateSafeString } from "@/lib/security/input-validation";
 
 function formatExpenseRow(row: Record<string, unknown>) {
   const proj = row.projectId as unknown;
@@ -138,21 +139,32 @@ export async function POST(req: Request) {
       projectId?: string;
       note?: string;
     };
-    const title = sanitizeText(body.title);
-    const category = sanitizeText(body.category);
-    const amount = Number(body.amount ?? 0);
-    const projectId = String(body.projectId ?? "").trim();
-    const note = body.note !== undefined ? sanitizeText(body.note) : "";
+    const titleRes = validateSafeString(body.title, {
+      label: "Title",
+      required: true,
+      minLength: 2,
+      maxLength: 150,
+    });
+    if (!titleRes.valid) return NextResponse.json({ message: titleRes.error }, { status: 400 });
+    const categoryRes = validateSafeString(body.category, {
+      label: "Category",
+      required: true,
+      minLength: 2,
+      maxLength: 80,
+    });
+    if (!categoryRes.valid) return NextResponse.json({ message: categoryRes.error }, { status: 400 });
+    const amountRes = validateNumberField(body.amount, { label: "Amount", required: true, min: 0.01 });
+    if (!amountRes.valid) return NextResponse.json({ message: amountRes.error }, { status: 400 });
+    const projectIdRes = validateObjectIdField(body.projectId, { label: "Project ID", required: true });
+    if (!projectIdRes.valid) return NextResponse.json({ message: projectIdRes.error }, { status: 400 });
+    const noteRes = validateSafeString(body.note, { label: "Note", maxLength: 1000 });
+    if (!noteRes.valid) return NextResponse.json({ message: noteRes.error }, { status: 400 });
 
-    if (!title || !category || typeof amount !== "number" || isNaN(amount) || !Number.isFinite(amount) || amount <= 0) {
-      return NextResponse.json(
-        { message: "title, category and a valid positive amount (>0) are required" },
-        { status: 400 }
-      );
-    }
-    if (!projectId) {
-      return NextResponse.json({ message: "projectId is required" }, { status: 400 });
-    }
+    const title = sanitizeText(titleRes.value!);
+    const category = sanitizeText(categoryRes.value!);
+    const amount = amountRes.value!;
+    const projectId = projectIdRes.value!;
+    const note = sanitizeText(noteRes.value || "");
 
     const project = await ProjectModel.findById(projectId).select("companyId clientId currency").lean();
     if (!project) {

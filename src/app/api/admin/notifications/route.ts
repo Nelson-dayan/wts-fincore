@@ -14,6 +14,9 @@ import { requireRole } from "@/lib/auth/require-role";
 import { decimalToNumber } from "@/lib/services/business/money";
 import { getUserAccessInfo } from "@/lib/auth/user-company-access";
 import { getEmployeeAssignedProjectIdStrings } from "@/lib/auth/employee-resource-access";
+import { sanitizeText } from "@/lib/security/sanitize";
+import { enforceApiRateLimit } from "@/lib/rate-limit/api-rate-limit";
+import { validateEnumField, validateSafeString, validateUrlField } from "@/lib/security/input-validation";
 
 export interface NotificationItem {
   id: string;
@@ -271,26 +274,41 @@ export async function GET() {
 export async function POST(req: Request) {
   try {
     const session = await requireRole(["admin", "employee"]);
+    const rlRes = enforceApiRateLimit(req, "admin-notifications-post", session.user.id, 60, 60 * 1000);
+    if (rlRes) return rlRes;
     await connectDB();
 
     const userId = session.user.id;
-    const body = await req.json();
-    const { action, notificationId, markAll, notificationIds, title, description, severity, target, actionUrl } = body;
+    let body: Record<string, unknown>;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ message: "Invalid JSON payload" }, { status: 400 });
+    }
+    const { action, notificationId, markAll, notificationIds, title, description, severity, target, actionUrl } = body as Record<string, any>;
 
     // 1. Create Broadcast / Custom Notification (Admins Only)
     if (action === "create") {
-      if (session.user.role !== "admin") {
+      if (session.user.role !== "admin" && session.user.role !== "super_admin") {
         return NextResponse.json({ message: "Only admins can broadcast notifications" }, { status: 403 });
       }
-      if (!title || !description) {
-        return NextResponse.json({ message: "Title and description are required" }, { status: 400 });
-      }
+      const titleRes = validateSafeString(title, { label: "Title", required: true, minLength: 2, maxLength: 160 });
+      if (!titleRes.valid) return NextResponse.json({ message: titleRes.error }, { status: 400 });
+      const descRes = validateSafeString(description, { label: "Description", required: true, minLength: 2, maxLength: 1000 });
+      if (!descRes.valid) return NextResponse.json({ message: descRes.error }, { status: 400 });
+      const sevRes = validateEnumField(severity, ["high", "medium", "info"] as const, { label: "Severity", defaultValue: "info" });
+      if (!sevRes.valid) return NextResponse.json({ message: sevRes.error }, { status: 400 });
+      const targetRes = validateEnumField(target, ["all", "admin", "employee"] as const, { label: "Target", defaultValue: "all" });
+      if (!targetRes.valid) return NextResponse.json({ message: targetRes.error }, { status: 400 });
+      const urlRes = validateUrlField(actionUrl, { label: "Action URL", required: false, allowRelative: true });
+      if (!urlRes.valid) return NextResponse.json({ message: urlRes.error }, { status: 400 });
+
       const created = await CustomNotificationModel.create({
-        title: String(title).trim(),
-        description: String(description).trim(),
-        severity: severity || "info",
-        target: target || "all",
-        actionUrl: String(actionUrl || "").trim(),
+        title: sanitizeText(titleRes.value!),
+        description: sanitizeText(descRes.value!),
+        severity: sevRes.value,
+        target: targetRes.value,
+        actionUrl: urlRes.value || "",
         createdBy: userId,
         createdByName: session.user.name || "Admin",
       });

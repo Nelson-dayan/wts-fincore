@@ -5,6 +5,8 @@ import { AccountModel, CompanyModel } from "@/lib/db/models";
 import { authErrorResponse } from "@/lib/api/route-auth";
 import { resolveAuthCompanyContext } from "@/lib/auth/company-context";
 import { sanitizeText } from "@/lib/security/sanitize";
+import { enforceApiRateLimit } from "@/lib/rate-limit/api-rate-limit";
+import { SAFE_TEXT_PATTERNS, validateSafeString } from "@/lib/security/input-validation";
 import { SUPPORTED_CURRENCY_VALUES } from "@/lib/constants/finance";
 
 export async function GET(req: Request) {
@@ -57,18 +59,25 @@ export async function POST(req: Request) {
     }
     
     // 1. Validate Account Name
-    const name = sanitizeText(body.name).trim();
-    if (!name || name.length < 2) {
-      return NextResponse.json(
-        { message: "Account name is required and must be at least 2 characters." },
-        { status: 400 }
-      );
+    const nameRes = validateSafeString(body.name, {
+      label: "Account name",
+      required: true,
+      minLength: 2,
+      maxLength: 100,
+      pattern: SAFE_TEXT_PATTERNS.businessName,
+    });
+    if (!nameRes.valid) {
+      return NextResponse.json({ message: nameRes.error }, { status: 400 });
     }
-    if (name.length > 100) {
-      return NextResponse.json(
-        { message: "Account name cannot exceed 100 characters." },
-        { status: 400 }
-      );
+    const name = sanitizeText(nameRes.value!);
+
+    const providerRes = validateSafeString(body.provider, { label: "Provider", maxLength: 100 });
+    if (!providerRes.valid) {
+      return NextResponse.json({ message: providerRes.error }, { status: 400 });
+    }
+    const maskedRes = validateSafeString(body.accountNumberMasked, { label: "Account number", maxLength: 40 });
+    if (!maskedRes.valid) {
+      return NextResponse.json({ message: maskedRes.error }, { status: 400 });
     }
 
     // 2. Validate Type
@@ -130,8 +139,8 @@ export async function POST(req: Request) {
       name,
       currency,
       type,
-      provider: sanitizeText(body.provider).trim(),
-      accountNumberMasked: sanitizeText(body.accountNumberMasked).trim(),
+      provider: sanitizeText(providerRes.value || ""),
+      accountNumberMasked: sanitizeText(maskedRes.value || ""),
       openingBalance,
       currentBalance,
       isPrimary: Boolean(body.isPrimary),

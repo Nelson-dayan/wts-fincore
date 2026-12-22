@@ -10,6 +10,12 @@ import { validatePhoneNumber } from "@/lib/security/phone-validation";
 import { validateServerImageSrc } from "@/lib/security/image-upload-validation";
 import { resolveAuthCompanyContext } from "@/lib/auth/company-context";
 import { enforceApiRateLimit } from "@/lib/rate-limit/api-rate-limit";
+import {
+  SAFE_TEXT_PATTERNS,
+  validateEmailField,
+  validateSafeString,
+  validateUrlField,
+} from "@/lib/security/input-validation";
 
 export async function GET(req: Request) {
   try {
@@ -124,10 +130,46 @@ export async function POST(req: Request) {
         { status: 403 }
       );
     }
-    const name = sanitizeText(body.name).trim();
-    const company = sanitizeText(body.company).trim();
-    const email = sanitizeText(body.email).trim().toLowerCase();
-    const address = sanitizeText(body.address).trim();
+    const nameRes = validateSafeString(body.name, {
+      label: "Name",
+      required: true,
+      minLength: 2,
+      maxLength: 100,
+      pattern: SAFE_TEXT_PATTERNS.personName,
+    });
+    if (!nameRes.valid) return NextResponse.json({ message: nameRes.error }, { status: 400 });
+    const companyRes = validateSafeString(body.company, {
+      label: "Client company",
+      required: true,
+      minLength: 2,
+      maxLength: 150,
+      pattern: SAFE_TEXT_PATTERNS.businessName,
+    });
+    if (!companyRes.valid) return NextResponse.json({ message: companyRes.error }, { status: 400 });
+    const emailRes = validateEmailField(body.email, { label: "Email", required: true });
+    if (!emailRes.valid) return NextResponse.json({ message: emailRes.error }, { status: 400 });
+    const addressRes = validateSafeString(body.address, {
+      label: "Address",
+      required: true,
+      minLength: 2,
+      maxLength: 500,
+    });
+    if (!addressRes.valid) return NextResponse.json({ message: addressRes.error }, { status: 400 });
+    const websiteRes = validateUrlField(body.website, { label: "Website", required: false });
+    if (!websiteRes.valid) return NextResponse.json({ message: websiteRes.error }, { status: 400 });
+    const taxIdRes = validateSafeString(body.taxId, {
+      label: "Tax ID",
+      maxLength: 50,
+      pattern: SAFE_TEXT_PATTERNS.taxId,
+    });
+    if (!taxIdRes.valid) return NextResponse.json({ message: taxIdRes.error }, { status: 400 });
+    const notesRes = validateSafeString(body.notes, { label: "Notes", maxLength: 2000 });
+    if (!notesRes.valid) return NextResponse.json({ message: notesRes.error }, { status: 400 });
+
+    const name = sanitizeText(nameRes.value!);
+    const company = sanitizeText(companyRes.value!);
+    const email = emailRes.value!;
+    const address = sanitizeText(addressRes.value!);
 
     const phoneCheck = validatePhoneNumber(body.phone, { required: true });
     if (!phoneCheck.valid) {
@@ -166,7 +208,7 @@ export async function POST(req: Request) {
     const created = await ClientModel.create({
       name,
       company,
-      website: sanitizeText(body.website).trim(),
+      website: websiteRes.value || "",
       address,
       email,
       phone,

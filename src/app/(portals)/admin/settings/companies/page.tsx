@@ -29,6 +29,14 @@ import { cn } from "@/lib/utils/cn";
 import { UploadCard } from "@/components/ui/upload-card";
 import { Dropdown } from "@/components/ui/select";
 import { isImageSrc } from "@/lib/utils/is-image-src";
+import {
+  SAFE_TEXT_PATTERNS,
+  validateCodeField,
+  validateCurrencyField,
+  validateEmailField,
+  validateSafeString,
+  validateUrlField,
+} from "@/lib/security/input-validation";
 
 export interface CompanyItem {
   _id: string;
@@ -287,8 +295,58 @@ export default function CompaniesManagementPage() {
 
   const handleSaveCompany = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSaving(true);
     setMessage(null);
+
+    const checks = [
+      validateSafeString(formData.name, {
+        label: "Company name",
+        required: true,
+        minLength: 2,
+        maxLength: 150,
+        pattern: SAFE_TEXT_PATTERNS.businessName,
+        patternMessage: "Company name contains unsupported characters.",
+      }),
+      validateCodeField(formData.code, { label: "Company code", required: false, minLength: 2, maxLength: 20 }),
+      validateSafeString(formData.taxId, {
+        label: "Tax ID",
+        maxLength: 50,
+        pattern: SAFE_TEXT_PATTERNS.taxId,
+      }),
+      validateCurrencyField(formData.baseCurrency, { label: "Base currency", defaultCurrency: "AED" }),
+      validateSafeString(formData.address, { label: "Address", maxLength: 500 }),
+      validateEmailField(formData.email, { label: "Company email", required: false }),
+      validateUrlField(formData.website, { label: "Website", required: false }),
+      validateSafeString(formData.contactName, {
+        label: "Contact name",
+        maxLength: 100,
+        pattern: SAFE_TEXT_PATTERNS.personName,
+      }),
+      validateCodeField(formData.invoicePrefix, { label: "Invoice prefix", required: false, maxLength: 20 }),
+      validateCodeField(formData.quotationPrefix, { label: "Quotation prefix", required: false, maxLength: 20 }),
+      validateCodeField(formData.poPrefix, { label: "PO prefix", required: false, maxLength: 20 }),
+      validateSafeString(formData.invoiceFooter, { label: "Invoice footer", maxLength: 1000 }),
+      validateSafeString(formData.bankDetailsText, { label: "Bank details", maxLength: 1000 }),
+    ];
+
+    const firstFailed = checks.find((c) => !c.valid);
+    if (firstFailed) {
+      setMessage({ type: "error", text: firstFailed.error || "Invalid form input." });
+      return;
+    }
+
+    if (formData.phone.trim() !== "") {
+      const phoneRegex = /^\+?[0-9\s\-\(\)\.]{7,25}$/;
+      const digitsOnly = formData.phone.replace(/\D/g, "");
+      if (!phoneRegex.test(formData.phone.trim()) || digitsOnly.length < 7 || digitsOnly.length > 15) {
+        setMessage({
+          type: "error",
+          text: "Invalid phone number format. Must contain 7 to 15 digits.",
+        });
+        return;
+      }
+    }
+
+    setSaving(true);
 
     const payload = {
       name: formData.name,

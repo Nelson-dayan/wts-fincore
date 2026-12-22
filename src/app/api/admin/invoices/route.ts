@@ -12,6 +12,8 @@ import { checkOrCreateIdempotency, saveIdempotencySuccess, saveIdempotencyFailed
 import {
   getEmployeeAssignedProjectIdStrings,
 } from "@/lib/auth/employee-resource-access";
+import { enforceApiRateLimit } from "@/lib/rate-limit/api-rate-limit";
+import { validateEnumField, validateObjectIdField } from "@/lib/security/input-validation";
 
 import { authorizeResource } from "@/lib/auth/authorization";
 
@@ -138,11 +140,25 @@ export async function POST(req: Request) {
   try {
     const session = await requireRole(["admin", "employee"]);
     userId = session.user.id;
+    const rlRes = enforceApiRateLimit(req, "admin-invoices-post", userId, 40, 60 * 1000);
+    if (rlRes) return rlRes;
     await connectDB();
 
     const body = (await req.json()) as { poId?: string; invoiceType?: "aed" | "usd" };
-    const poId = String(body.poId ?? "").trim();
-    const invoiceType = body.invoiceType === "usd" ? "usd" : "aed";
+    const poIdRes = validateObjectIdField(body.poId, { label: "Purchase order ID", required: true });
+    if (!poIdRes.valid) {
+      return NextResponse.json({ message: poIdRes.error }, { status: 400 });
+    }
+    const invoiceTypeRes = validateEnumField(body.invoiceType, ["aed", "usd"] as const, {
+      label: "Invoice type",
+      defaultValue: "aed",
+      lowercase: true,
+    });
+    if (!invoiceTypeRes.valid) {
+      return NextResponse.json({ message: invoiceTypeRes.error }, { status: 400 });
+    }
+    const poId = poIdRes.value!;
+    const invoiceType = invoiceTypeRes.value!;
 
     idempotencyKey = req.headers.get("Idempotency-Key")?.trim() ?? null;
     if (idempotencyKey) {
