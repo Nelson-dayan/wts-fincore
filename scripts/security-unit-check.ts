@@ -62,6 +62,18 @@ const secFetchCrossReq = new Request("https://app.example.com/api/admin/clients"
 });
 assert.equal(isSameOriginRequest(secFetchCrossReq), false);
 
+const missingHeadersReq = new Request("https://app.example.com/api/admin/clients", {
+  method: "POST",
+  headers: { host: "app.example.com" },
+});
+assert.equal(isSameOriginRequest(missingHeadersReq), false);
+
+const secFetchSameReq = new Request("https://app.example.com/api/admin/clients", {
+  method: "POST",
+  headers: { host: "app.example.com", "sec-fetch-site": "same-origin" },
+});
+assert.equal(isSameOriginRequest(secFetchSameReq), true);
+
 const sameOriginReq = new Request("https://app.example.com/api/admin/clients", {
   method: "POST",
   headers: {

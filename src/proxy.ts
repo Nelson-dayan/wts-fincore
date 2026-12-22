@@ -1,12 +1,12 @@
 import { withAuth } from "next-auth/middleware";
 import { NextResponse } from "next/server";
 import { isSameOriginRequest, verifyCsrfTokenFromRequest } from "@/lib/security/csrf";
-import { enforceApiRateLimit } from "@/lib/rate-limit/api-rate-limit";
+import { enforceApiRateLimitDistributed } from "@/lib/rate-limit/distributed";
 
 const STATE_CHANGING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
 export const proxy = withAuth(
-  function proxy(req) {
+  async function proxy(req) {
     const path = req.nextUrl.pathname;
     const token = req.nextauth.token;
     const role = token?.role as string | undefined;
@@ -30,10 +30,10 @@ export const proxy = withAuth(
       modified = true;
     }
 
-    // NGL-06: Global baseline rate limit across all API routes
+    // NGL-06: Distributed global baseline rate limit across all API routes
     if (path.startsWith("/api/")) {
       const isMutation = STATE_CHANGING_METHODS.has(req.method.toUpperCase());
-      const rlRes = enforceApiRateLimit(
+      const rlRes = await enforceApiRateLimitDistributed(
         req,
         isMutation ? "global-api-mutation" : "global-api-read",
         token?.sub ? String(token.sub) : null,

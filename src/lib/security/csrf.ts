@@ -56,8 +56,13 @@ export function isSameOriginRequest(req: Request): boolean {
     }
   }
 
-  // Same-origin non-browser or same-origin fetch without Origin/Referer
-  return true;
+  // If neither Origin nor Referer is present, allow only when browser explicitly
+  // attests same-origin via Sec-Fetch-Site OR a valid CSRF token is provided.
+  if (secFetchSite === "same-origin") {
+    return true;
+  }
+
+  return verifyCsrfTokenFromRequest(req);
 }
 
 /**
