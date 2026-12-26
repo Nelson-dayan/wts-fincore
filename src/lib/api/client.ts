@@ -1,5 +1,3 @@
-import { ApiResponse } from "@/lib/types/api.types";
-
 function generateClientUUID(): string {
   if (typeof window !== "undefined" && window.crypto?.randomUUID) {
     return window.crypto.randomUUID();

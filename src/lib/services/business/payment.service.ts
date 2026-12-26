@@ -1,4 +1,4 @@
-import type { ClientSession, Types } from "mongoose";
+import type { Types } from "mongoose";
 import { connectDB } from "@/lib/db/connect";
 import { PaymentModel, PaymentAllocationModel, InvoiceModel } from "@/lib/db/models";
 import { logActivity } from "@/lib/services/activity/log-activity.service";
@@ -7,7 +7,6 @@ import * as allocationEngine from "@/lib/services/finance/allocation.engine";
 import { assertPeriodNotLocked } from "@/lib/services/business/period-lock.service";
 import { 
   normalizeToBase, 
-  convertBaseToTreasury, 
   floatLessThanOrEqual 
 } from "@/lib/services/finance/forex.engine";
 

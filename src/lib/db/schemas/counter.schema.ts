@@ -1,4 +1,4 @@
-import { Schema, Types } from "mongoose";
+import { Schema } from "mongoose";
 
 /**
  * Thread-safe atomic counters for sequential numbering partitioned by fiscal year.

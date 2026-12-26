@@ -199,7 +199,7 @@ async function run() {
       allocations: [{ invoiceId: sentInv._id, amount: 400, rate: 1 }],
     });
     createdPaymentIds.push(new mongoose.Types.ObjectId(p1.paymentId));
-    let invAfterP1 = await InvoiceModel.findById(sentInv._id).lean();
+    const invAfterP1 = await InvoiceModel.findById(sentInv._id).lean();
     assert(
       invAfterP1?.status === "PARTIAL" && invAfterP1?.paymentStatus === "PARTIAL" && invAfterP1?.lifecycleStatus === "FINALIZED",
       "400/1000 AED partial payment syncs status=PARTIAL, paymentStatus=PARTIAL, lifecycleStatus=FINALIZED",
@@ -221,7 +221,7 @@ async function run() {
       allocations: [{ invoiceId: sentInv._id, amount: 600, rate: 1 }],
     });
     createdPaymentIds.push(new mongoose.Types.ObjectId(p2.paymentId));
-    let invAfterP2 = await InvoiceModel.findById(sentInv._id).lean();
+    const invAfterP2 = await InvoiceModel.findById(sentInv._id).lean();
     const totalReceivedBase = Number(invAfterP2?.totalsCache?.totalReceivedBase?.toString() ?? 0);
     assert(
       invAfterP2?.status === "PAID" && invAfterP2?.paymentStatus === "PAID" && Math.abs(totalReceivedBase - 22600) < 0.1,

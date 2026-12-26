@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { requireRole } from "@/lib/auth/require-role";
 import { connectDB } from "@/lib/db/connect";
 import { ExpenseModel, ProjectModel, ClientModel, CompanyModel } from "@/lib/db/models";
 import { authErrorResponse } from "@/lib/api/route-auth";
@@ -8,7 +7,6 @@ import { logActivity } from "@/lib/services/activity/log-activity.service";
 import { decimalToNumber } from "@/lib/services/business/money";
 import { normalizeToBase } from "@/lib/services/finance/forex.engine";
 import {
-  assertEmployeeCanAccessProject,
   getEmployeeAssignedProjectIdStrings,
 } from "@/lib/auth/employee-resource-access";
 import { authorizeResource } from "@/lib/auth/authorization";

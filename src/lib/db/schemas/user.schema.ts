@@ -1,4 +1,4 @@
-import { Schema, Types } from "mongoose";
+import { Schema } from "mongoose";
 import { DEFAULT_ROLE, USER_ROLES } from "@/lib/db/types/roles";
 import type { IUser } from "@/lib/db/types/user.types";
 

@@ -1,11 +1,10 @@
 import { NextResponse } from "next/server";
 import { requireRole } from "@/lib/auth/require-role";
 import { connectDB } from "@/lib/db/connect";
-import { AccountModel, CompanyModel } from "@/lib/db/models";
+import { AccountModel } from "@/lib/db/models";
 import { authErrorResponse } from "@/lib/api/route-auth";
 import { resolveAuthCompanyContext } from "@/lib/auth/company-context";
 import { sanitizeText } from "@/lib/security/sanitize";
-import { enforceApiRateLimit } from "@/lib/rate-limit/api-rate-limit";
 import { SAFE_TEXT_PATTERNS, validateSafeString } from "@/lib/security/input-validation";
 import { SUPPORTED_CURRENCY_VALUES } from "@/lib/constants/finance";
 

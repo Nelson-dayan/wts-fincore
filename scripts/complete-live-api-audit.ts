@@ -125,7 +125,6 @@ async function main() {
     await anonPage.goto(`${BASE}/login`, { waitUntil: "domcontentloaded" });
 
     const hA = { "x-company-id": companyAId };
-    const hB = { "x-company-id": companyBId };
 
     // 1. Health & Public & Auth endpoints
     const health = await callInPage(anonPage, "/api/health");

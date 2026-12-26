@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { DashboardPageHeader } from "@/components/dashboard/page-header";
-import { NotificationBell } from "@/components/portals/notification-bell";
 import { ResourceTableClient } from "@/components/portals/resource-table-client";
 
 async function EmployeeNotificationsContent() {
