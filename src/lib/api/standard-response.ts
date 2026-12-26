@@ -59,6 +59,29 @@ export function standardAuthError(error: unknown, fallbackMessage = "Unauthorize
     throw error;
   }
 
+  if (error && typeof error === "object" && !(error instanceof Error)) {
+    const errObj = error as { message?: string; code?: string; statusCode?: number };
+    const code = String(errObj.code || "");
+    const msg = String(errObj.message || fallbackMessage);
+    if (code === "UNAUTHORIZED" || msg === "UNAUTHORIZED") {
+      return apiError(msg || "Unauthorized", 401);
+    }
+    if (
+      code === "FORBIDDEN" ||
+      code === "COMPANY_ACCESS_DENIED" ||
+      code === "PROJECT_ACCESS_DENIED" ||
+      code === "GROUP_SCOPE_DENIED" ||
+      code === "PERMISSION_DENIED" ||
+      code === "ROLE_DENIED" ||
+      msg === "FORBIDDEN"
+    ) {
+      return apiError(msg || "Forbidden: Insufficient privileges", 403, { code });
+    }
+    if (errObj.statusCode === 400 || code === "BAD_REQUEST") {
+      return apiError(msg, 400);
+    }
+  }
+
   if (error instanceof Error) {
     if (error.message === "UNAUTHORIZED") {
       return apiError("Unauthorized", 401);

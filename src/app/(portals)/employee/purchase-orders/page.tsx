@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { DashboardPageHeader } from "@/components/dashboard/page-header";
 import { AdminPurchaseOrdersPageClient } from "@/components/portals/admin-purchase-orders-page-client";
 
@@ -5,7 +6,7 @@ interface PageProps {
   searchParams?: Promise<{ projectId?: string }>;
 }
 
-export default async function EmployeePurchaseOrdersPage({ searchParams }: PageProps) {
+async function EmployeePurchaseOrdersContent({ searchParams }: PageProps) {
   const params = (await searchParams) ?? {};
   const projectId = params.projectId ? String(params.projectId) : "";
   const endpoint = projectId
@@ -17,5 +18,13 @@ export default async function EmployeePurchaseOrdersPage({ searchParams }: PageP
       <DashboardPageHeader title="POs" description="POs for your assigned projects." />
       <AdminPurchaseOrdersPageClient projectId={projectId} endpoint={endpoint} />
     </>
+  );
+}
+
+export default function EmployeePurchaseOrdersPage({ searchParams }: PageProps) {
+  return (
+    <Suspense fallback={<div className="h-64 flex items-center justify-center text-sm text-muted-foreground">Loading purchase orders...</div>}>
+      <EmployeePurchaseOrdersContent searchParams={searchParams} />
+    </Suspense>
   );
 }

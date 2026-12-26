@@ -14,7 +14,7 @@ import {
 import { authorizeResource } from "@/lib/auth/authorization";
 import { sanitizeText } from "@/lib/security/sanitize";
 import { enforceApiRateLimit } from "@/lib/rate-limit/api-rate-limit";
-import { validateNumberField, validateObjectIdField, validateSafeString } from "@/lib/security/input-validation";
+import { validateEnumField, validateNumberField, validateObjectIdField, validateSafeString } from "@/lib/security/input-validation";
 
 function formatExpenseRow(row: Record<string, unknown>) {
   const proj = row.projectId as unknown;
@@ -146,12 +146,11 @@ export async function POST(req: Request) {
       maxLength: 150,
     });
     if (!titleRes.valid) return NextResponse.json({ message: titleRes.error }, { status: 400 });
-    const categoryRes = validateSafeString(body.category, {
-      label: "Category",
-      required: true,
-      minLength: 2,
-      maxLength: 80,
-    });
+    const categoryRes = validateEnumField(
+      typeof body.category === "string" ? body.category.trim().toUpperCase() : body.category,
+      ["SALARY", "TOOLS", "ADS", "INFRA", "OTHER"] as const,
+      { label: "Category", required: true }
+    );
     if (!categoryRes.valid) return NextResponse.json({ message: categoryRes.error }, { status: 400 });
     const amountRes = validateNumberField(body.amount, { label: "Amount", required: true, min: 0.01 });
     if (!amountRes.valid) return NextResponse.json({ message: amountRes.error }, { status: 400 });

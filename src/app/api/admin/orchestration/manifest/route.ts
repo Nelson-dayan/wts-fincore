@@ -3,6 +3,7 @@ import { connectDB } from "@/lib/db/connect";
 import { exportPolicyManifest } from "@/lib/services/orchestration";
 import { apiSuccess, apiError } from "@/lib/api/response";
 import { isNextInternalError } from "@/lib/api/standard-response";
+import { authErrorResponse } from "@/lib/api/route-auth";
 
 export async function GET(req: Request) {
   try {
@@ -16,7 +17,6 @@ export async function GET(req: Request) {
     });
   } catch (error: any) {
     if (isNextInternalError(error)) throw error;
-    console.error("MANIFEST EXPORT ERROR:", error);
-    return apiError(error.message || "Failed to export policy manifest", 500);
+    return authErrorResponse(error, "Failed to export policy manifest");
   }
 }

@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -7,7 +8,7 @@ interface PageProps {
   searchParams?: Promise<{ invoiceId?: string }>;
 }
 
-export default async function EmployeePaymentsPage({ searchParams }: PageProps) {
+async function EmployeePaymentsContent({ searchParams }: PageProps) {
   const params = (await searchParams) ?? {};
   const invoiceId = params.invoiceId ? String(params.invoiceId).trim() : "";
   const endpoint = invoiceId
@@ -48,5 +49,13 @@ export default async function EmployeePaymentsPage({ searchParams }: PageProps) 
         />
       ) : null}
     </div>
+  );
+}
+
+export default function EmployeePaymentsPage({ searchParams }: PageProps) {
+  return (
+    <Suspense fallback={<div className="h-64 flex items-center justify-center text-sm text-muted-foreground">Loading payments...</div>}>
+      <EmployeePaymentsContent searchParams={searchParams} />
+    </Suspense>
   );
 }

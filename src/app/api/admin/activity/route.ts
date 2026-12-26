@@ -5,6 +5,7 @@ import { ActivityLogModel, ProjectModel } from "@/lib/db/models";
 import { apiSuccess, apiError } from "@/lib/api/response";
 import { parsePagination, parseSearch, escapeRegex, InvalidSearchParameterError, InvalidQueryParamError } from "@/lib/api/pagination";
 import { isNextInternalError } from "@/lib/api/standard-response";
+import { authErrorResponse } from "@/lib/api/route-auth";
 import { resolveAuthCompanyContext } from "@/lib/auth/company-context";
 import { NextResponse } from "next/server";
 
@@ -92,10 +93,6 @@ export async function GET(req: Request) {
         { status: 400 }
       );
     }
-    if (error instanceof Error && error.message === "UNAUTHORIZED") {
-      return apiError("Unauthorized", 401);
-    }
-    console.error("Activity API Error:", error);
-    return apiError("Failed to load activity logs", 500);
+    return authErrorResponse(error, "Failed to load activity logs");
   }
 }

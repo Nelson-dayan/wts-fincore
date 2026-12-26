@@ -34,7 +34,7 @@ export function CompanyContextSwitchPrompt({
     setError(null);
 
     try {
-      const res = await fetch("/api/admin/companies/verify-company-switch", {
+      const res = await fetch("/api/admin/auth/verify-company-switch", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -45,7 +45,7 @@ export function CompanyContextSwitchPrompt({
 
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.error || "Failed to authorize context switch");
+        throw new Error(data.message || data.error?.message || data.error || "Failed to authorize context switch");
       }
 
       localStorage.setItem("activeCompanyId", targetCompanyId);

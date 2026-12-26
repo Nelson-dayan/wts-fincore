@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { AdminInvoicesCreateHelper } from "@/components/portals/admin-invoices-create-helper";
 import { ResourceTableClient } from "@/components/portals/resource-table-client";
 
@@ -5,7 +6,7 @@ interface PageProps {
   searchParams?: Promise<{ projectId?: string }>;
 }
 
-export default async function EmployeeInvoicesPage({ searchParams }: PageProps) {
+async function EmployeeInvoicesContent({ searchParams }: PageProps) {
   const params = (await searchParams) ?? {};
   const projectId = params.projectId ? String(params.projectId) : "";
   const endpoint = projectId
@@ -35,5 +36,13 @@ export default async function EmployeeInvoicesPage({ searchParams }: PageProps) 
         rowDetailPathPrefix="/employee/invoices"
       />
     </>
+  );
+}
+
+export default function EmployeeInvoicesPage({ searchParams }: PageProps) {
+  return (
+    <Suspense fallback={<div className="h-64 flex items-center justify-center text-sm text-muted-foreground">Loading invoices...</div>}>
+      <EmployeeInvoicesContent searchParams={searchParams} />
+    </Suspense>
   );
 }

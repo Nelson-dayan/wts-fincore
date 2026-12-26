@@ -5,6 +5,7 @@ import { assessTransitions } from "@/lib/services/orchestration";
 import { QuotationModel, PurchaseOrderModel, InvoiceModel, ProjectModel } from "@/lib/db/models";
 import { apiSuccess, apiError } from "@/lib/api/response";
 import { isNextInternalError } from "@/lib/api/standard-response";
+import { authErrorResponse } from "@/lib/api/route-auth";
 import { authorizeResource } from "@/lib/auth/authorization";
 import type { ResourceAction } from "@/lib/auth/permissions";
 
@@ -78,7 +79,6 @@ export async function GET(req: Request) {
     });
   } catch (error: any) {
     if (isNextInternalError(error)) throw error;
-    console.error("RECOMMENDATIONS FETCH ERROR:", error);
-    return apiError(error.message || "Failed to fetch recommendations", 500);
+    return authErrorResponse(error, "Failed to fetch recommendations");
   }
 }

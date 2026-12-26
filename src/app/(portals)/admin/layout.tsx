@@ -42,7 +42,7 @@ async function AdminPortalBrand() {
 
 import { CompanyContextInterceptor } from "@/components/providers/company-context-interceptor";
 
-export default async function AdminPortalLayout({
+async function AdminPortalLayoutContent({
   children,
 }: {
   children: React.ReactNode;
@@ -307,5 +307,17 @@ export default async function AdminPortalLayout({
       </PortalShell>
       <CommandPalette />
     </div>
+  );
+}
+
+export default function AdminPortalLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  return (
+    <Suspense fallback={<div className="min-h-dvh bg-background" />}>
+      <AdminPortalLayoutContent>{children}</AdminPortalLayoutContent>
+    </Suspense>
   );
 }

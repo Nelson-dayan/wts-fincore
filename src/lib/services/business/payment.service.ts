@@ -113,7 +113,9 @@ export async function recordPayment(input: RecordPaymentInput) {
           const invoice = await InvoiceModel.findById(alloc.invoiceId).session(session);
           if (!invoice) throw new Error(`Invoice not found: ${alloc.invoiceId}`);
 
-          const invCurrency = (invoice.currency || (invoice as any).invoiceType === "usd" ? "USD" : "AED").toUpperCase();
+          const invCurrency = String(
+            invoice.currency || ((invoice as any).invoiceType === "usd" ? "USD" : "AED")
+          ).toUpperCase();
           
           // Compute allocation base consistently with the UI formula: (amount / rateUsed) * exchangeRateToBase
           const allocBase = alloc.rate > 0

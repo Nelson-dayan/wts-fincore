@@ -28,7 +28,7 @@ async function EmployeePortalBrand() {
   return <PortalBrand variant="employee" brandLogoSrc={brandLogoSrc} />;
 }
 
-export default async function EmployeePortalLayout({
+async function EmployeePortalLayoutContent({
   children,
 }: {
   children: React.ReactNode;
@@ -212,5 +212,17 @@ export default async function EmployeePortalLayout({
         </div>
       </PortalShell>
     </div>
+  );
+}
+
+export default function EmployeePortalLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  return (
+    <Suspense fallback={<div className="min-h-dvh bg-background" />}>
+      <EmployeePortalLayoutContent>{children}</EmployeePortalLayoutContent>
+    </Suspense>
   );
 }

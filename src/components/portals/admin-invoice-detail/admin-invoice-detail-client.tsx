@@ -82,6 +82,12 @@ export function AdminInvoiceDetailClient({
   const [creditModalOpen, setCreditModalOpen] = useState(false);
 
   const load = useCallback(async () => {
+    if (!invoiceId && !String(poId ?? "").trim()) {
+      setError("Select a Purchase Order to create an invoice.");
+      setItem(null);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError("");
     try {

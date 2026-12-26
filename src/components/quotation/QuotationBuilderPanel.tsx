@@ -274,10 +274,11 @@ export function QuotationBuilderPanel({
   }, []);
 
   useEffect(() => {
+    if (variant === "standalone") return;
     let alive = true;
     (async () => {
       try {
-        const res = await fetch(`${apiPrefix}/company`, {
+        const res = await fetch("/api/employee/company-branding", {
           credentials: "include",
           cache: "no-store",
         });

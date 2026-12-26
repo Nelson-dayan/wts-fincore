@@ -5,6 +5,7 @@ import { UserModel } from "@/lib/db/models";
 import { verifyPassword } from "@/lib/auth/password";
 import { canUserAccessCompany } from "@/lib/auth/user-company-access";
 import { apiSuccess, apiError } from "@/lib/api/response";
+import { authErrorResponse } from "@/lib/api/route-auth";
 import { enforceApiRateLimit } from "@/lib/rate-limit/api-rate-limit";
 import { validateObjectIdField } from "@/lib/security/input-validation";
 
@@ -58,7 +59,6 @@ export async function POST(req: Request) {
       message: "Company context switch verified successfully.",
     });
   } catch (error) {
-    console.error("Verify Company Switch Error:", error);
-    return apiError("Company context verification failed", 500);
+    return authErrorResponse(error, "Company context verification failed");
   }
 }

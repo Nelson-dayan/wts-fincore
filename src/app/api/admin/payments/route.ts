@@ -262,6 +262,16 @@ export async function POST(req: Request) {
     if (isIdempotencyEnabled && idempotencyKey) {
       await saveIdempotencyFailed(idempotencyKey, userId);
     }
+    if (
+      error instanceof Error &&
+      (error.message.includes("Overallocation detected") ||
+        error.message.includes("Invoice not found") ||
+        error.message.includes("exceeds") ||
+        error.message.includes("closed accounting period") ||
+        error.message.includes("locked"))
+    ) {
+      return NextResponse.json({ message: error.message }, { status: 400 });
+    }
     return authErrorResponse(error, "Failed to record payment");
   }
 }

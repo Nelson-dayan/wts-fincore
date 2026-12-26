@@ -35,6 +35,10 @@ export function ProjectAuditHistoryCard({ projectId }: { projectId: string }) {
       }
     }
     if (projectId) {
+      if (typeof window !== "undefined" && !window.location.pathname.startsWith("/admin")) {
+        setLoading(false);
+        return;
+      }
       fetchLogs();
     }
   }, [projectId]);

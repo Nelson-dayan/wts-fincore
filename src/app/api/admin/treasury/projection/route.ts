@@ -4,6 +4,7 @@ import { CompanyModel } from "@/lib/db/models";
 import { getTreasuryDashboardProjection } from "@/lib/services/projections";
 import { apiSuccess, apiError } from "@/lib/api/response";
 import { isNextInternalError } from "@/lib/api/standard-response";
+import { authErrorResponse } from "@/lib/api/route-auth";
 import { resolveAuthCompanyContext } from "@/lib/auth/company-context";
 
 export async function GET(req: Request) {
@@ -30,7 +31,6 @@ export async function GET(req: Request) {
     });
   } catch (error: any) {
     if (isNextInternalError(error)) throw error;
-    console.error("TREASURY PROJECTION ERROR:", error);
-    return apiError(error.message || "Failed to load treasury read-model projection.", 500);
+    return authErrorResponse(error, "Failed to load treasury read-model projection.");
   }
 }

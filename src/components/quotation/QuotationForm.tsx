@@ -65,6 +65,9 @@ export function QuotationForm({
   }, []);
 
   const syncCompanyContext = useCallback(async () => {
+    if (typeof window !== "undefined" && window.location.pathname.startsWith("/quotation/create")) {
+      return;
+    }
     const scope = (localStorage.getItem("scopeMode") as "single" | "group") || "single";
     const activeCompanyId = localStorage.getItem("activeCompanyId") || "";
     setScopeMode(scope);

@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/card";
 import { ArrowRight } from "lucide-react";
 import { getServerSession } from "next-auth";
+import { connection } from "next/server";
 import { authOptions } from "@/lib/auth/options";
 import { useSession } from "next-auth/react";
 import { redirect } from "next/navigation";
@@ -18,6 +19,7 @@ import { redirect } from "next/navigation";
 
 
 export default async function Login() {
+  await connection();
   let session = null;
   try {
     session = await getServerSession(authOptions);
