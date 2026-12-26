@@ -234,18 +234,18 @@ export function NotificationBell() {
           title="Notifications"
           aria-label="Notifications"
         >
-          <Bell className="size-4" />
-          
-          {/* Subtle Indicator Badge */}
-          {activeItems.length > 0 && (
-            <span className="absolute -top-1 -right-1 flex size-4 items-center justify-center">
-              <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary/40 opacity-75" />
-              <span className="relative inline-flex size-3.5 items-center justify-center rounded-full bg-primary text-[9px] font-bold text-primary-foreground shadow-2xs">
-                {activeItems.length > 9 ? "9+" : activeItems.length}
-              </span>
-            </span>
-          )}
+          <Bell className="size-4" aria-hidden="true" />
         </button>
+
+        {/* Subtle Indicator Badge */}
+        {activeItems.length > 0 && (
+          <span aria-hidden="true" className="pointer-events-none absolute -top-1 -right-1 flex size-4 items-center justify-center">
+            <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary/40 opacity-75" />
+            <span className="relative inline-flex size-3.5 items-center justify-center rounded-full bg-primary text-[9px] font-bold text-primary-foreground shadow-2xs">
+              {activeItems.length > 9 ? "9+" : activeItems.length}
+            </span>
+          </span>
+        )}
 
         {/* Solid Enterprise Notification Panel */}
         {isOpen && (

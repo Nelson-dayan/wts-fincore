@@ -251,6 +251,13 @@ async function main() {
         const invJson = await invRes.json();
         const invoiceId = invJson.id || invJson.item?._id;
 
+        // Finalize/Send invoice before payment (DRAFT invoices must reject payment)
+        await fetch(`/api/admin/invoices/${invoiceId}`, {
+          method: "PATCH",
+          headers,
+          body: JSON.stringify({ status: "SENT" }),
+        });
+
         // F2. Record partial payment 400 AED
         const pay1Res = await fetch("/api/admin/payments", {
           method: "POST",

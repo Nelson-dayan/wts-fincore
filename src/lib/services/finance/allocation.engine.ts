@@ -22,7 +22,26 @@ export async function allocate(
 
   const projectId = payment.projectId;
   const invoice = await InvoiceModel.findById(invoiceId).session(session);
-  if (!invoice) throw new Error("Invoice not found");
+  if (!invoice || invoice.isDeleted) throw new Error("Invoice not found");
+
+  if (
+    invoice.status === "DRAFT" ||
+    invoice.lifecycleStatus === "DRAFT_HIDDEN" ||
+    invoice.lifecycleStatus === "DRAFT_VISIBLE"
+  ) {
+    throw new Error(
+      `Cannot allocate payment to a DRAFT invoice (${invoice.invoiceNumber}). Finalize or send the invoice first.`
+    );
+  }
+  if (
+    invoice.status === "CANCELLED" ||
+    invoice.lifecycleStatus === "CANCELLED" ||
+    invoice.lifecycleStatus === "ARCHIVED"
+  ) {
+    throw new Error(
+      `Cannot allocate payment to a ${invoice.status} invoice (${invoice.invoiceNumber}).`
+    );
+  }
 
   const allocatedAmountBase = amount * rateToBase;
 
@@ -66,26 +85,54 @@ export async function updateInvoiceFinancials(
   const invoiceTotal = decimalToNumber(invoice.totals?.total ?? 0);
   const summary = getInvoiceSummary(mapped, invoiceTotal);
 
+  const EPSILON = 0.005;
   let status = invoice.status;
-  
-  // Only auto-update status if not in DRAFT or if it has allocations
-  if (status !== "DRAFT" || summary.totalAllocated > 0) {
-    if (summary.totalAllocated >= invoiceTotal && invoiceTotal > 0) {
+  let paymentStatus = invoice.paymentStatus || "UNPAID";
+  let lifecycleStatus = invoice.lifecycleStatus || "DRAFT_VISIBLE";
+
+  if (status === "CANCELLED" || lifecycleStatus === "CANCELLED") {
+    status = "CANCELLED";
+    lifecycleStatus = "CANCELLED";
+    paymentStatus = summary.totalAllocated > EPSILON ? "REFUNDED" : "UNPAID";
+  } else if (
+    status === "DRAFT" ||
+    lifecycleStatus === "DRAFT_HIDDEN" ||
+    lifecycleStatus === "DRAFT_VISIBLE"
+  ) {
+    // Draft invoices cannot be paid directly; keep draft state intact if no allocations exist.
+    if (summary.totalAllocated <= EPSILON) {
+      status = "DRAFT";
+      paymentStatus = "UNPAID";
+    }
+  } else {
+    lifecycleStatus = "FINALIZED";
+    if (summary.totalAllocated + EPSILON >= invoiceTotal && invoiceTotal > 0) {
       status = "PAID";
-    } else if (summary.totalAllocated > 0) {
+      paymentStatus = "PAID";
+    } else if (summary.totalAllocated > EPSILON) {
       status = "PARTIAL";
+      paymentStatus = "PARTIAL";
     } else {
+      paymentStatus = "UNPAID";
       const dueDate = invoice.dueDate ? new Date(invoice.dueDate) : new Date();
       status = dueDate.getTime() < Date.now() ? "OVERDUE" : "SENT";
     }
   }
+
+  const overpaidAmountBase =
+    summary.isOverpaid && summary.totalAllocated > 0
+      ? Number(((summary.totalAllocatedBase * summary.overpaidAmount) / summary.totalAllocated).toFixed(4))
+      : 0;
 
   await InvoiceModel.updateOne(
     { _id: invoiceId },
     {
       $set: {
         status,
+        paymentStatus,
+        lifecycleStatus,
         "totalsCache.totalReceivedBase": summary.totalAllocatedBase,
+        "totalsCache.overpaidAmountBase": overpaidAmountBase,
         "totalsCache.lastCalculatedAt": new Date()
       },
       $inc: { "totalsCache.version": 1 }
@@ -93,5 +140,5 @@ export async function updateInvoiceFinancials(
     { session }
   );
 
-  return { summary, status };
+  return { summary, status, paymentStatus, lifecycleStatus };
 }

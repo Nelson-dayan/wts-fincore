@@ -17,6 +17,7 @@ async function EmployeePaymentsContent({ searchParams }: PageProps) {
 
   return (
     <div className="flex flex-col gap-6">
+      <h1 className="sr-only">Payments</h1>
       <div className="rounded-xl border border-blue-500/20 bg-blue-500/5 p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div className="flex gap-3">
           <AlertCircle className="w-5 h-5 text-blue-600 mt-0.5 shrink-0" />

@@ -107,7 +107,7 @@ export function EmployeeOverviewClient() {
           <div className="flex items-center gap-2 text-xs font-mono font-semibold uppercase tracking-wider text-muted-foreground">
             <span>Workspace</span>
             <span>•</span>
-            <span className="text-emerald-500 font-bold">Live Synced</span>
+            <span className="text-emerald-700 dark:text-emerald-400 font-bold">Live Synced</span>
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl mt-1">
             Your dashboard
@@ -159,7 +159,7 @@ export function EmployeeOverviewClient() {
             <div className="text-2xl font-bold font-mono tabular-nums text-foreground">
               {loading ? "..." : (data?.myQuotations.length ?? 0).toLocaleString()}
             </div>
-            <div className="mt-1 flex items-center gap-1.5 text-[11px] text-blue-500 font-medium">
+            <div className="mt-1 flex items-center gap-1.5 text-[11px] text-blue-700 dark:text-blue-400 font-medium">
               <span>Commercial Proposals</span>
             </div>
           </CardContent>
@@ -178,7 +178,7 @@ export function EmployeeOverviewClient() {
             <div className="text-2xl font-bold font-mono tabular-nums text-foreground">
               {loading ? "..." : (data?.myInvoices.length ?? 0).toLocaleString()}
             </div>
-            <div className="mt-1 flex items-center gap-1.5 text-[11px] text-emerald-500 font-medium">
+            <div className="mt-1 flex items-center gap-1.5 text-[11px] text-emerald-700 dark:text-emerald-400 font-medium">
               <span>Client Invoices</span>
             </div>
           </CardContent>
@@ -268,7 +268,7 @@ export function EmployeeOverviewClient() {
         <Card className="border-border/80 shadow-xs bg-card overflow-hidden">
           <CardHeader className="flex flex-row items-center justify-between gap-3 pb-3 border-b border-border/60">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-blue-500/10 text-blue-500">
+              <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-blue-500/10 text-blue-700 dark:text-blue-400">
                 <FileText className="size-4" aria-hidden />
               </div>
               <div className="min-w-0">

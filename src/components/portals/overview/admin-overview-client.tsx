@@ -159,7 +159,7 @@ export function AdminOverviewClient() {
           <div className="flex items-center gap-2 text-xs font-mono font-semibold uppercase tracking-wider text-muted-foreground">
             <span>Executive Command Center</span>
             <span>•</span>
-            <span className="text-emerald-500 font-bold">Live Synced</span>
+            <span className="text-emerald-700 dark:text-emerald-400 font-bold">Live Synced</span>
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl mt-1">
             Enterprise Overview
@@ -192,7 +192,7 @@ export function AdminOverviewClient() {
             <div className="text-2xl font-bold font-mono tabular-nums text-foreground">
               {loading ? "..." : formatCurrencyAmount(data?.revenueTotalAmount ?? 0)}
             </div>
-            <div className="mt-1 flex items-center gap-1.5 text-[11px] text-emerald-500 font-medium">
+            <div className="mt-1 flex items-center gap-1.5 text-[11px] text-emerald-700 dark:text-emerald-400 font-medium">
               <Sparkles className="size-3" />
               <span>Invoiced Revenue Stream</span>
             </div>
@@ -233,7 +233,7 @@ export function AdminOverviewClient() {
             <div className="text-2xl font-bold font-mono tabular-nums text-foreground">
               {loading ? "..." : formatCurrencyAmount(data?.profitTotalAmount ?? 0)}
             </div>
-            <div className="mt-1 flex items-center gap-1.5 text-[11px] text-blue-500 font-medium">
+            <div className="mt-1 flex items-center gap-1.5 text-[11px] text-blue-700 dark:text-blue-400 font-medium">
               <span>Net Profit Margin</span>
             </div>
           </CardContent>

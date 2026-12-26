@@ -40,7 +40,7 @@ export default async function Login() {
     <AuthPageShell>
       <Card className="glass-card border-white/25 dark:border-white/10 shadow-(--shadow-premium-lg)!">
         <CardHeader className="text-center sm:text-left">
-          <CardTitle>Welcome back</CardTitle>
+          <CardTitle><h1>Welcome back</h1></CardTitle>
           <CardDescription>
             Sign in with your work email — secure workspace access.
           </CardDescription>

@@ -31,13 +31,13 @@ export function AuthPageShell({ children }: { children: React.ReactNode }) {
         <ThemeToggle className="shrink-0" />
       </header>
 
-      <div className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center overflow-hidden px-4 pb-2 pt-1 sm:px-8">
+      <main className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center overflow-hidden px-4 pb-2 pt-1 sm:px-8">
         <AuthShellFrame className="flex min-h-0 w-full max-w-[400px] flex-col items-stretch">
           <div className="min-h-0 w-full max-h-[min(100%,calc(100dvh-7.25rem))] overflow-y-auto overscroll-y-contain py-1">
             {children}
           </div>
         </AuthShellFrame>
-      </div>
+      </main>
 
       <footer className="relative z-20 shrink-0 px-4 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1 text-center sm:px-8">
         <p className="text-[10px] text-muted-foreground/75">

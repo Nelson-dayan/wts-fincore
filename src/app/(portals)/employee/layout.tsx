@@ -191,7 +191,7 @@ async function EmployeePortalLayoutContent({
             <PortalUserBadge portal="employee" />
             <div className="px-2 py-1 flex items-center justify-between text-[11px] text-muted-foreground font-mono">
               <span>Sec-DocuTrade v2.5</span>
-              <span className="text-emerald-500 font-semibold">• Live</span>
+              <span className="text-emerald-700 dark:text-emerald-400 font-semibold">• Live</span>
             </div>
           </div>
         </div>
@@ -205,11 +205,11 @@ async function EmployeePortalLayoutContent({
             <PortalUserMenu portal="employee" />
           </div>
         </header>
-        <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-8 sm:py-8">
+        <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-8 sm:py-8">
           <Suspense fallback={<div className="h-64 flex items-center justify-center text-sm text-muted-foreground">Loading workspace...</div>}>
             <EmployeePortalProviders>{children}</EmployeePortalProviders>
           </Suspense>
-        </div>
+        </main>
       </PortalShell>
     </div>
   );

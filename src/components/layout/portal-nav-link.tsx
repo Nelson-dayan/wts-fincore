@@ -29,8 +29,8 @@ export function PortalNavLink({
         "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background motion-reduce:transition-none",
         active
           ? [
-              "bg-primary/20 text-primary shadow-[0_0_28px_-8px_hsl(var(--primary)/0.55),inset_0_1px_0_0_hsl(0_0%_100%/0.08)]",
-              "ring-1 ring-primary/35 dark:bg-primary/22 dark:text-primary dark:shadow-[0_0_32px_-6px_hsl(var(--primary)/0.45),inset_0_1px_0_0_hsl(0_0%_100%/0.06)]",
+              "bg-primary text-primary-foreground shadow-sm",
+              "ring-1 ring-primary/40 dark:bg-primary/25 dark:text-primary-foreground dark:ring-primary/45",
             ].join(" ")
           : [
               "text-muted-foreground hover:-translate-y-px hover:bg-accent/75 hover:text-foreground active:translate-y-0",

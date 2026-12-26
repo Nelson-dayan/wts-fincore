@@ -74,7 +74,13 @@ export const invoiceSchema = new Schema(
     invoiceNumber: { type: String, required: true, unique: true, index: true },
     companyId: { type: Types.ObjectId, ref: "Company", index: true },
     invoiceType: { type: String, enum: ["aed", "usd"], default: "aed", index: true },
-    currency: { type: String, enum: SUPPORTED_CURRENCY_VALUES, default: DEFAULT_CURRENCY },
+    currency: {
+      type: String,
+      enum: SUPPORTED_CURRENCY_VALUES,
+      default: function (this: { invoiceType?: string }) {
+        return this?.invoiceType === "usd" ? "USD" : DEFAULT_CURRENCY;
+      },
+    },
     projectId: { type: Types.ObjectId, ref: "Project", required: true, index: true },
     poId: { type: Types.ObjectId, ref: "PurchaseOrder", index: true },
     createdBy: { type: Types.ObjectId, ref: "User", required: true, index: true },

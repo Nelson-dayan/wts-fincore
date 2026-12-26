@@ -168,6 +168,7 @@ export async function PATCH(req: Request, ctx: Ctx) {
     if (body.status) {
       const s = String(body.status).toUpperCase();
       if (s === "UNPAID") inv.status = "DRAFT";
+      else if (s === "ISSUED") inv.status = "SENT";
       else if (["DRAFT", "SENT", "PARTIAL", "PAID", "OVERDUE", "CANCELLED"].includes(s)) {
         inv.status = s;
       }

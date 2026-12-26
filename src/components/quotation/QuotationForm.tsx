@@ -344,7 +344,7 @@ export function QuotationForm({
                 <Label htmlFor="qg-quotation-no" className="flex items-center gap-1.5">
                   Quotation no
                   {!data.isRefNoEdited ? (
-                    <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                    <span className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
                       <Lock className="h-3 w-3" /> (Auto-generated)
                     </span>
                   ) : (
@@ -403,7 +403,7 @@ export function QuotationForm({
                   <div className="space-y-1">
                     <div className="flex items-center rounded-xl overflow-hidden border border-input focus-within:ring-2 focus-within:ring-ring transition-all">
                       <div className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-r border-emerald-500/30 px-3 py-2 text-xs font-mono font-bold flex items-center gap-1 select-none shrink-0">
-                        <Lock className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
+                        <Lock className="h-3 w-3 text-emerald-700 dark:text-emerald-400" />
                         <span>{fixedPrefix}</span>
                       </div>
 
@@ -424,7 +424,7 @@ export function QuotationForm({
 
                       {!data.isRefNoEdited && (
                         <div className="hidden sm:flex px-3 items-center bg-muted/30">
-                          <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">LOCKED</span>
+                          <span className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">LOCKED</span>
                         </div>
                       )}
                     </div>
@@ -434,7 +434,7 @@ export function QuotationForm({
                         Full Ref: <strong className="text-foreground">{data.refNo}</strong>
                       </span>
                       {data.isRefNoEdited && (
-                        <span className={cn("text-[10px] font-semibold flex items-center gap-1", isValidFormat ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400")}>
+                        <span className={cn("text-[10px] font-semibold flex items-center gap-1", isValidFormat ? "text-emerald-700 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400")}>
                           {isValidFormat ? "✓ Standard Format" : "⚠ Custom Suffix"}
                         </span>
                       )}
@@ -471,8 +471,8 @@ export function QuotationForm({
                     Customized / Edited Data
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 rounded-full">
-                    <Lock className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300 bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 rounded-full">
+                    <Lock className="h-3 w-3 text-emerald-700 dark:text-emerald-400" />
                     Locked to Context ({activeCompany?.name || data.companyName || "Active Corporate Unit"})
                   </span>
                 )}
@@ -480,7 +480,7 @@ export function QuotationForm({
 
               <div className="flex items-center gap-2">
                 {autoFillNotice && (
-                  <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 flex items-center gap-1 animate-in fade-in-50">
+                  <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400 flex items-center gap-1 animate-in fade-in-50">
                     <CheckCircle2 className="h-3.5 w-3.5" /> {autoFillNotice}
                   </span>
                 )}
@@ -546,7 +546,7 @@ export function QuotationForm({
               <Label htmlFor="qg-company" className="flex items-center gap-1.5">
                 Company name
                 {!data.isCompanyDataEdited ? (
-                  <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                  <span className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
                     <Lock className="h-3 w-3" /> (Locked)
                   </span>
                 ) : (
@@ -587,7 +587,7 @@ export function QuotationForm({
               <Label htmlFor="qg-address" className="flex items-center gap-1.5">
                 Company address
                 {!data.isCompanyDataEdited ? (
-                  <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                  <span className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
                     <Lock className="h-3 w-3" /> (Locked)
                   </span>
                 ) : (
@@ -760,8 +760,9 @@ export function QuotationForm({
                           className="grid gap-2 rounded-md border border-border/60 bg-card/90 p-3 sm:grid-cols-[50px_1fr_80px_120px_auto] sm:items-start"
                         >
                           <div className="grid gap-1.5">
-                            <Label className="text-[0.65rem] uppercase text-muted-foreground">#</Label>
+                            <Label htmlFor={`item-${pageIndex}-${lineIndex}-num`} className="text-[0.65rem] uppercase text-muted-foreground">#</Label>
                             <Input
+                              id={`item-${pageIndex}-${lineIndex}-num`}
                               type="number"
                               value={row.number}
                               onChange={(e) => setItem(pageIndex, lineIndex, { number: Number(e.target.value) })}
@@ -769,14 +770,16 @@ export function QuotationForm({
                             />
                           </div>
                           <div className="grid gap-1.5">
-                            <Label className="text-[0.65rem] uppercase text-muted-foreground">Item Name & Desc</Label>
+                            <Label htmlFor={`item-${pageIndex}-${lineIndex}-name`} className="text-[0.65rem] uppercase text-muted-foreground">Item Name & Desc</Label>
                             <Input
+                              id={`item-${pageIndex}-${lineIndex}-name`}
                               value={row.name}
                               onChange={(e) => setItem(pageIndex, lineIndex, { name: e.target.value })}
                               placeholder="Name"
                               className="mb-1"
                             />
                             <textarea
+                              aria-label="Item description"
                               value={row.description}
                               onChange={(e) => setItem(pageIndex, lineIndex, { description: e.target.value })}
                               placeholder="Description"
@@ -788,8 +791,9 @@ export function QuotationForm({
                             />
                           </div>
                           <div className="grid gap-1.5">
-                            <Label className="text-[0.65rem] uppercase text-muted-foreground">Qty</Label>
+                            <Label htmlFor={`item-${pageIndex}-${lineIndex}-qty`} className="text-[0.65rem] uppercase text-muted-foreground">Qty</Label>
                             <Input
+                              id={`item-${pageIndex}-${lineIndex}-qty`}
                               type="number"
                               value={row.quantity}
                               onChange={(e) => setItem(pageIndex, lineIndex, { quantity: Number(e.target.value) })}
@@ -797,8 +801,9 @@ export function QuotationForm({
                             />
                           </div>
                           <div className="grid gap-1.5">
-                            <Label className="text-[0.65rem] uppercase text-muted-foreground">Unit Price</Label>
+                            <Label htmlFor={`item-${pageIndex}-${lineIndex}-price`} className="text-[0.65rem] uppercase text-muted-foreground">Unit Price</Label>
                             <Input
+                              id={`item-${pageIndex}-${lineIndex}-price`}
                               type="number"
                               step="0.01"
                               value={row.price}
@@ -832,7 +837,7 @@ export function QuotationForm({
               <Label htmlFor="qg-milestone" className="flex items-center gap-1.5">
                 Payment milestone
                 {!data.isCompanyDataEdited ? (
-                  <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                  <span className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
                     <Lock className="h-3 w-3" /> (Locked)
                   </span>
                 ) : (
@@ -888,7 +893,7 @@ export function QuotationForm({
               <Label htmlFor="qg-contact-name" className="flex items-center gap-1.5">
                 Contact name
                 {!data.isCompanyDataEdited ? (
-                  <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                  <span className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
                     <Lock className="h-3 w-3" /> (Locked)
                   </span>
                 ) : (
@@ -927,7 +932,7 @@ export function QuotationForm({
               <Label htmlFor="qg-phone" className="flex items-center gap-1.5">
                 Phone
                 {!data.isCompanyDataEdited ? (
-                  <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                  <span className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
                     <Lock className="h-3 w-3" /> (Locked)
                   </span>
                 ) : (
@@ -967,7 +972,7 @@ export function QuotationForm({
               <Label htmlFor="qg-email" className="flex items-center gap-1.5">
                 Email
                 {!data.isCompanyDataEdited ? (
-                  <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                  <span className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
                     <Lock className="h-3 w-3" /> (Locked)
                   </span>
                 ) : (

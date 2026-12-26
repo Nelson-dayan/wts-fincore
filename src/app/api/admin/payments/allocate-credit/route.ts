@@ -36,6 +36,26 @@ export async function POST(req: Request) {
     if (!invoice) {
       return NextResponse.json({ message: "Invoice not found" }, { status: 404 });
     }
+    if (
+      invoice.status === "DRAFT" ||
+      invoice.lifecycleStatus === "DRAFT_HIDDEN" ||
+      invoice.lifecycleStatus === "DRAFT_VISIBLE"
+    ) {
+      return NextResponse.json(
+        { message: `Cannot allocate payment to a DRAFT invoice (${invoice.invoiceNumber}). Finalize or send the invoice first.` },
+        { status: 400 }
+      );
+    }
+    if (
+      invoice.status === "CANCELLED" ||
+      invoice.lifecycleStatus === "CANCELLED" ||
+      invoice.lifecycleStatus === "ARCHIVED"
+    ) {
+      return NextResponse.json(
+        { message: `Cannot allocate payment to a ${invoice.status} invoice (${invoice.invoiceNumber}).` },
+        { status: 400 }
+      );
+    }
 
     const paymentCompanyId = payment.companyId ? String(payment.companyId) : undefined;
     const invoiceCompanyId = (invoice as any).companyId ? String((invoice as any).companyId) : undefined;

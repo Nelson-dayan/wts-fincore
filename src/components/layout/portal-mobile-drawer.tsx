@@ -36,7 +36,7 @@ export function PortalMobileDrawer({
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-border/60 bg-card/80 backdrop-blur md:hidden">
+      <div className="sticky top-0 z-40 border-b border-border/60 bg-card/80 backdrop-blur md:hidden">
         <div className="mx-auto flex w-full items-center justify-between gap-2 px-3 py-2.5">
           <div className="flex items-center gap-2 min-w-0">
             <Button
@@ -54,7 +54,7 @@ export function PortalMobileDrawer({
 
           <div className="flex items-center gap-1 shrink-0">{actions}</div>
         </div>
-      </header>
+      </div>
 
       <div
         className={cn(

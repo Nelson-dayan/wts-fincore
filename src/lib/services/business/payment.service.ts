@@ -111,7 +111,33 @@ export async function recordPayment(input: RecordPaymentInput) {
       for (const alloc of rawAllocationsList) {
         if (alloc.invoiceId && alloc.amount > 0) {
           const invoice = await InvoiceModel.findById(alloc.invoiceId).session(session);
-          if (!invoice) throw new Error(`Invoice not found: ${alloc.invoiceId}`);
+          if (!invoice || invoice.isDeleted) throw new Error(`Invoice not found: ${alloc.invoiceId}`);
+
+          if (
+            invoice.status === "DRAFT" ||
+            invoice.lifecycleStatus === "DRAFT_HIDDEN" ||
+            invoice.lifecycleStatus === "DRAFT_VISIBLE"
+          ) {
+            throw new Error(
+              `Cannot record payment against DRAFT invoice (${invoice.invoiceNumber}). Finalize or send the invoice first.`
+            );
+          }
+          if (
+            invoice.status === "CANCELLED" ||
+            invoice.lifecycleStatus === "CANCELLED" ||
+            invoice.lifecycleStatus === "ARCHIVED"
+          ) {
+            throw new Error(
+              `Cannot record payment against ${invoice.status} invoice (${invoice.invoiceNumber}).`
+            );
+          }
+          if (
+            invoice.companyId &&
+            input.companyId &&
+            String(invoice.companyId) !== String(input.companyId)
+          ) {
+            throw new Error("Cannot allocate payment across different companies");
+          }
 
           const invCurrency = String(
             invoice.currency || ((invoice as any).invoiceType === "usd" ? "USD" : "AED")
@@ -257,10 +283,10 @@ export async function deletePayment(paymentId: string, deletedBy: string) {
         await allocationEngine.updateInvoiceFinancials(invId, session);
       }
 
-      // 3. Mark Payment as deleted
+      // 3. Mark Payment as deleted & refunded
       await PaymentModel.updateOne(
         { _id: paymentId },
-        { $set: { isDeleted: true, deletedAt: new Date() } },
+        { $set: { isDeleted: true, deletedAt: new Date(), status: "REFUNDED" } },
         { session }
       );
       

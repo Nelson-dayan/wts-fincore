@@ -55,7 +55,12 @@ export const proxy = withAuth(
     }
 
     // NGL-01 / NGL-08: Enforce same-origin & CSRF checks on state-changing API requests
-    if (path.startsWith("/api/") && STATE_CHANGING_METHODS.has(req.method.toUpperCase())) {
+    // Exempt machine-to-machine CRON endpoint authenticated via CRON_SECRET header
+    const isCronMachineCall =
+      path === "/api/ops/dlq-cron" &&
+      (req.headers.has("authorization") || req.headers.has("x-cron-secret"));
+
+    if (path.startsWith("/api/") && STATE_CHANGING_METHODS.has(req.method.toUpperCase()) && !isCronMachineCall) {
       if (!isSameOriginRequest(req)) {
         return NextResponse.json(
           { message: "Cross-origin state-changing request rejected" },
