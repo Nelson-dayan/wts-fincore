@@ -134,12 +134,15 @@ export function RecordPaymentModal({
   useEffect(() => {
     if (isOpen) {
       setLoadingAccounts(true);
-      apiFetch<{ items: AccountRow[] }>(`${apiPrefix}/accounts`)
+      apiFetch<{ items: AccountRow[] }>("/api/employee/accounts/options")
         .then(res => {
           setAccounts(res.items || []);
           if (res.items?.length > 0 && !accountId) {
             setAccountId(res.items[0]._id);
           }
+        })
+        .catch(err => {
+          setError(err instanceof Error ? err.message : "Failed to load receiving accounts.");
         })
         .finally(() => setLoadingAccounts(false));
     }

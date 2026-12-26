@@ -74,7 +74,7 @@ export function QuotationForm({
       if (activeCompanyId) queryParams.set("companyId", activeCompanyId);
       queryParams.set("scopeMode", scope);
 
-      const res = await fetch(`/api/admin/company?${queryParams.toString()}`);
+      const res = await fetch(`/api/employee/company-branding?${queryParams.toString()}`);
       if (!res.ok) return;
       const json = await res.json();
       if (json.item) {
@@ -127,7 +127,8 @@ export function QuotationForm({
     syncCompanyContext();
 
     const scope = (localStorage.getItem("scopeMode") as "single" | "group") || "single";
-    if (scope === "group") {
+    const isAdminPortal = typeof window !== "undefined" && window.location.pathname.startsWith("/admin");
+    if (scope === "group" && isAdminPortal) {
       async function fetchCompanyHierarchy() {
         try {
           const res = await fetch("/api/admin/companies/tree");

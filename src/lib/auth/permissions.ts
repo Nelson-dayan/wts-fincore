@@ -88,7 +88,6 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<"super_admin" | "admin" | "employe
     "purchaseOrders.view",
     "expenses.view", "expenses.create",
     "clients.view",
-    "company.view",
   ],
 };
 

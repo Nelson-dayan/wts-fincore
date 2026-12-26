@@ -20,7 +20,7 @@ const FORMULA_INJECTION_REGEX = /^(?:[=@\t\r]|[+-](?=[A-Za-z_(\["'=|]))/;
 
 export const SAFE_TEXT_PATTERNS = {
   /** Letters, numbers, spaces, and common business punctuation */
-  businessName: /^[A-Za-z0-9\s.,&'()\/\-_]+$/,
+  businessName: /^[A-Za-z0-9\s.,&'()\/\-_:#+]+$/,
   /** Human names: letters, spaces, dots, apostrophes, hyphens */
   personName: /^[A-Za-z\s.'\-]+$/,
   /** Codes & prefixes: uppercase/lowercase letters, digits, hyphens, underscores */
