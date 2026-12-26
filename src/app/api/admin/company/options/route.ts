@@ -7,7 +7,7 @@ import { resolveAuthCompanyContext } from "@/lib/auth/company-context";
 
 export async function GET(req: NextRequest) {
   try {
-    const session = await requireRole(["admin", "employee"]);
+    const session = await requireRole(["admin"]);
     await connectDB();
 
     const targetCompanyId = req.headers.get("x-company-id");

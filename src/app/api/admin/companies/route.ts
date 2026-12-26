@@ -22,7 +22,7 @@ import {
 
 export async function GET() {
   try {
-    const session = await requireRole(["admin", "employee"]);
+    const session = await requireRole(["admin"]);
     await connectDB();
 
     const userAccess = await getUserAccessInfo(session.user.id, session.user.role);

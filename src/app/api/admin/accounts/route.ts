@@ -11,7 +11,7 @@ import { SUPPORTED_CURRENCY_VALUES } from "@/lib/constants/finance";
 
 export async function GET(req: Request) {
   try {
-    const session = await requireRole(["admin", "employee"]);
+    const session = await requireRole(["admin"]);
     await connectDB();
     
     const url = new URL(req.url);

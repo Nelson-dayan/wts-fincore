@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { Types } from "mongoose";
-import { requireSession } from "@/lib/auth/require-role";
+import { requireRole } from "@/lib/auth/require-role";
 import { authErrorResponse } from "@/lib/api/route-auth";
 import { CompanyHierarchyService } from "@/lib/services/business/company-hierarchy.service";
 import { CompanyModel } from "@/lib/db/models";
@@ -9,7 +9,7 @@ import { resolveAuthCompanyContext } from "@/lib/auth/company-context";
 
 export async function GET(req: Request) {
   try {
-    const session = await requireSession();
+    const session = await requireRole(["admin"]);
     await connectDB();
 
     const { searchParams } = new URL(req.url);
