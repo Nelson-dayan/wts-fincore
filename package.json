@@ -9,6 +9,8 @@
     "start": "next start",
     "seed": "npx tsx scripts/seed.ts",
     "seed:test": "npx tsx scripts/seed-test.ts",
+    "migrate": "npx tsx scripts/migrate.ts",
+    "test:load": "npx tsx scripts/load-test.ts",
     "test:security": "npx tsx scripts/security-authorization-matrix-test.ts",
     "test:transfer-security": "npx tsx scripts/test-transfer-security.ts",
     "test:access-control": "npx tsx scripts/company-access-control-test.ts",

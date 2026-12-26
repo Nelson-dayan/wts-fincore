@@ -8,7 +8,32 @@ interface GlobalMongoose {
 const g = globalThis as typeof globalThis & { 
   __mongoose?: GlobalMongoose;
   __migrated?: boolean;
+  __shutdownRegistered?: boolean;
 };
+
+function registerGracefulShutdown() {
+  if (g.__shutdownRegistered || typeof process === "undefined" || typeof process.on !== "function") {
+    return;
+  }
+  g.__shutdownRegistered = true;
+
+  const shutdown = async (signal: string) => {
+    try {
+      const cache = getCache();
+      if (cache.conn) {
+        await mongoose.disconnect();
+        cache.conn = null;
+        cache.promise = null;
+      }
+      console.info(`[GracefulShutdown] Closed MongoDB connection on ${signal}`);
+    } catch (err) {
+      console.error(`[GracefulShutdown] Error closing MongoDB on ${signal}:`, err);
+    }
+  };
+
+  process.once("SIGTERM", () => void shutdown("SIGTERM"));
+  process.once("SIGINT", () => void shutdown("SIGINT"));
+}
 
 function getCache(): GlobalMongoose {
   if (!g.__mongoose) {
@@ -33,6 +58,7 @@ export async function connectDB(): Promise<typeof mongoose> {
     });
   }
   cache.conn = await cache.promise;
+  registerGracefulShutdown();
   // Run lazy background backfill for dual-status (non-blocking)
   runLazyBackfill().catch((err) => {
     console.error("Failed executing lazy backfill migration:", err);

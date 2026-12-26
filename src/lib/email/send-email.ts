@@ -1,4 +1,5 @@
 import nodemailer from "nodemailer";
+import { enqueueDeadLetterJob } from "@/lib/ops/dead-letter-queue";
 
 export interface PasswordResetEmailOptions {
   to: string;
@@ -91,8 +92,14 @@ WTS-FinCore Security Team
 
       return { success: true };
     } catch (err: any) {
-      console.error("[EMAIL_DISPATCH_ERROR] Failed to send password reset email via SMTP:", err?.message || err);
-      return { success: false, error: err?.message || "Failed to send email via SMTP" };
+      const msg = err?.message || "Failed to send email via SMTP";
+      console.error("[EMAIL_DISPATCH_ERROR] Failed to send password reset email via SMTP:", msg);
+      await enqueueDeadLetterJob({
+        jobType: "password_reset_email",
+        payload: { to, userName: userName ?? null },
+        errorMessage: msg,
+      });
+      return { success: false, error: msg };
     }
   }
 

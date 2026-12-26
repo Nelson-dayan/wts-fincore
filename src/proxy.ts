@@ -11,6 +11,17 @@ export const proxy = withAuth(
     const token = req.nextauth.token;
     const role = token?.role as string | undefined;
 
+    // Force HTTPS in production when behind a reverse proxy (excluding localhost)
+    if (process.env.NODE_ENV === "production") {
+      const proto = req.headers.get("x-forwarded-proto")?.split(",")[0]?.trim().toLowerCase();
+      const host = req.headers.get("host")?.toLowerCase() || "";
+      if (proto === "http" && !host.startsWith("localhost") && !host.startsWith("127.0.0.1")) {
+        const httpsUrl = new URL(req.url);
+        httpsUrl.protocol = "https:";
+        return NextResponse.redirect(httpsUrl, 308);
+      }
+    }
+
     // Finding #03: Defend against Basic Auth leakage & ensure application never processes Basic Auth
     const requestHeaders = new Headers(req.headers);
     let modified = false;

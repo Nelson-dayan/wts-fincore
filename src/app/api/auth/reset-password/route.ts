@@ -76,14 +76,28 @@ export async function POST(req: Request) {
 
     // Compute SHA-256 hash of incoming raw token to compare against hashed DB token
     const hashedToken = crypto.createHash("sha256").update(token).digest("hex");
+    const hashed = await hashPassword(password);
 
-    // Query user with select explicitly including hidden token fields.
-    // Checks hashedToken with fallback to token for smooth legacy token migration.
-    const user = await UserModel.findOne({
-      email,
-      resetPasswordToken: { $in: [hashedToken, token] },
-      resetPasswordExpires: { $gt: new Date() },
-    }).select("+resetPasswordToken +resetPasswordExpires");
+    // Atomically consume the reset token in a single MongoDB operation to prevent
+    // concurrent race-condition reuse of the same password reset token.
+    const user = await UserModel.findOneAndUpdate(
+      {
+        email,
+        resetPasswordToken: { $in: [hashedToken, token] },
+        resetPasswordExpires: { $gt: new Date() },
+      },
+      {
+        $set: {
+          password: hashed,
+          resetPasswordToken: null,
+          resetPasswordExpires: null,
+          failedLoginAttempts: 0,
+          lockoutUntil: null,
+          passwordChangedAt: new Date(),
+        },
+      },
+      { returnDocument: "after" }
+    ).select("_id");
 
     if (!user) {
       return NextResponse.json(
@@ -94,18 +108,6 @@ export async function POST(req: Request) {
         { status: 400 }
       );
     }
-
-    const hashed = await hashPassword(password);
-    user.password = hashed;
-    user.resetPasswordToken = null as any;
-    user.resetPasswordExpires = null as any;
-
-    // Reset lockout state upon successful authorized password reset
-    user.failedLoginAttempts = 0;
-    user.lockoutUntil = null as any;
-    user.passwordChangedAt = new Date();
-
-    await user.save();
 
     // Invalidate any active sessions across devices
     await revokeAllUserSessions(user._id.toString(), "password_reset");

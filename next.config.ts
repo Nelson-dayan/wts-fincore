@@ -48,9 +48,14 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  compress: true,
+  images: {
+    formats: ["image/avif", "image/webp"],
+  },
   reactCompiler: true,
   poweredByHeader: false,
   cacheComponents: true,
+  partialPrefetching: true,
   turbopack: {
     root: path.resolve(__dirname),
   },
@@ -67,7 +72,18 @@ const nextConfig: NextConfig = {
         value: "max-age=63072000; includeSubDomains; preload",
       });
     }
-    return [{ source: "/:path*", headers }];
+    return [
+      { source: "/:path*", headers },
+      {
+        source: "/icons/:path*",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=86400, stale-while-revalidate=604800",
+          },
+        ],
+      },
+    ];
   },
 };
 
