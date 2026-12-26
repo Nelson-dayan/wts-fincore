@@ -32,7 +32,10 @@ export async function GET(_req: Request, ctx: RouteCtx) {
       clientId,
     });
     if (!auth.authorized) {
-      return authErrorResponse({ message: auth.reason, code: auth.code }, "Access denied");
+      return NextResponse.json(
+        { message: auth.reason || "Access denied", code: auth.code },
+        { status: 403 }
+      );
     }
 
     const client = await ClientModel.findById(clientId)
