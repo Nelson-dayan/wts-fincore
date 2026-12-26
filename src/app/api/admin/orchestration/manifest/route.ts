@@ -6,7 +6,7 @@ import { isNextInternalError } from "@/lib/api/standard-response";
 
 export async function GET(req: Request) {
   try {
-    await requireRole(["admin", "employee"]);
+    await requireRole(["admin"]);
     await connectDB();
 
     const manifest = exportPolicyManifest();

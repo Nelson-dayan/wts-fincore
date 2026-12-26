@@ -17,7 +17,7 @@ import {
 
 export async function GET(req: Request) {
   try {
-    const session = await requireRole(["admin", "employee"]);
+    const session = await requireRole(["admin"]);
     const url = new URL(req.url);
     const targetCompanyId = req.headers.get("x-company-id") || url.searchParams.get("companyId") || undefined;
     const scopeMode = (req.headers.get("x-scope-mode") || url.searchParams.get("scopeMode")) as "single" | "group" || "single";
@@ -41,7 +41,7 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    const session = await requireRole(["admin", "employee"]);
+    const session = await requireRole(["admin"]);
     const rlRes = enforceApiRateLimit(req, "admin-contacts-post", session.user.id, 40, 60 * 1000);
     if (rlRes) return rlRes;
     const body = await req.json();

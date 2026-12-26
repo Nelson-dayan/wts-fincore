@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireSession } from "@/lib/auth/require-role";
+import { requireRole } from "@/lib/auth/require-role";
 import { connectDB } from "@/lib/db/connect";
 import { UserModel } from "@/lib/db/models";
 import { verifyPassword } from "@/lib/auth/password";
@@ -10,7 +10,7 @@ import { validateObjectIdField } from "@/lib/security/input-validation";
 
 export async function POST(req: Request) {
   try {
-    const session = await requireSession();
+    const session = await requireRole(["admin"]);
     const rlRes = enforceApiRateLimit(req, "verify-company-switch", session.user.id, 10, 60 * 1000);
     if (rlRes) return rlRes;
     await connectDB();
